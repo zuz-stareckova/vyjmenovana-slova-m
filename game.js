@@ -1,9 +1,12 @@
 /* ==========================================================================
-   TAJEMSTVÍ KOUZELNÉ MÝTINY – Herní logika (Vyjmenovaná slova po M)
+   TAJEMSTVÍ KOUZELNÉ MÝTINY – Herní logika (4. třída – Vyjmenovaná slova po M)
    ========================================================================== */
 
-// Volitelná URL pro Google Apps Script (tabulka výsledků)
+// Volitelná URL pro Google Apps Script (tabulka výsledků a počítadlo přehrání)
 const GOOGLE_SHEET_URL = "";
+
+// Platné přístupové kódy (ponechte prázdné pole [], pokud chcete pustit jakýkoliv neprázdný kód)
+const VALID_ACCESS_CODES = ["LES2026", "MYTINA3", "SKOLA"];
 
 /* === KÓDY STANOVIŠŤ === */
 const stationCodes = { 1: "4", 2: "8", 3: "2", 4: "7", 5: "5" };
@@ -13,14 +16,37 @@ const FINAL_CODE = "48275";
 const state = {
   playerName: "Strážce mýtiny",
   classCode: "",
+  mode: "standard",
   completed: { 1: false, 2: false, 3: false, 4: false, 5: false },
   currentStation: 0,
   currentHint:
     "Klikni na kterékoliv ze 5 stanovišť na mapě mýtiny a získej všechny číslice kódu k bráně!",
-  soundOn: true,
+  soundOn: false,
   mistakes: 0,
   mistakeDetails: [],
 };
+
+/* === POČÍTADLO PŘEHRÁNÍ === */
+function trackGamePlay(modeName) {
+  const storageKey = "mytina_play_count";
+  const currentCount = Number(localStorage.getItem(storageKey) || "0") + 1;
+  localStorage.setItem(storageKey, String(currentCount));
+
+  if (!GOOGLE_SHEET_URL) return;
+  fetch(GOOGLE_SHEET_URL, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      event: "start_game",
+      date: new Date().toISOString(),
+      name: state.playerName,
+      classCode: state.classCode,
+      mode: modeName,
+      localPlayNumber: currentCount,
+    }),
+  }).catch(() => {});
+}
 
 /* === ZVUKOVÉ EFEKTY (Web Audio API) === */
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -67,28 +93,148 @@ function recordMistake(stationName, detail) {
   }
 }
 
-/* === NAVIGACE MEZI OBRAZOVKAMI === */
-function startGame() {
-  const input = document.getElementById("player-name").value.trim();
-  const codeEl = document.getElementById("class-code");
-  const code = codeEl ? codeEl.value.trim().toUpperCase() : "";
+/* === PŘIHLÁŠENÍ KÓDEM A VÝBĚR HRY === */
+function verifyCodeAndOpenHub() {
+  const nameInput = document.getElementById("player-name").value.trim();
+  const codeInput = document
+    .getElementById("class-code")
+    .value.trim()
+    .toUpperCase();
+  const errEl = document.getElementById("login-error");
 
-  if (input) state.playerName = input;
-  if (code) state.classCode = code;
+  if (!codeInput) {
+    if (errEl) {
+      errEl.textContent = "Zadej prosím přístupový kód od paní učitelky.";
+      errEl.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (
+    VALID_ACCESS_CODES.length > 0 &&
+    !VALID_ACCESS_CODES.includes(codeInput)
+  ) {
+    if (errEl) {
+      errEl.textContent =
+        "Tento přístupový kód není platný. Zkontroluj překlepy.";
+      errEl.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (errEl) errEl.classList.add("hidden");
+
+  state.playerName = nameInput || "Strážce mýtiny";
+  state.classCode = codeInput;
+
+  sessionStorage.setItem(
+    "mytina_auth",
+    JSON.stringify({
+      playerName: state.playerName,
+      classCode: state.classCode,
+    }),
+  );
+
+  openHubScreen();
+}
+
+function openHubScreen() {
+  document.getElementById("screen-login").classList.add("hidden");
+  document.getElementById("screen-map").classList.add("hidden");
+  document.getElementById("screen-station").classList.add("hidden");
+  document.getElementById("screen-victory").classList.add("hidden");
+  document.getElementById("top-bar").classList.add("hidden");
+
+  const guideWidget = document.getElementById("guide-widget");
+  if (guideWidget) guideWidget.classList.add("hidden");
+
+  const hubBtn = document.getElementById("hub-floating-btn");
+  if (hubBtn) hubBtn.classList.add("hidden");
+
+  const hubBadge = document.getElementById("hub-user-badge");
+  if (hubBadge) {
+    hubBadge.textContent = `👤 ${state.playerName} • Kód: ${state.classCode}`;
+  }
+
+  document.getElementById("screen-hub").classList.remove("hidden");
+}
+
+function logoutToLogin() {
+  sessionStorage.removeItem("mytina_auth");
+  document.getElementById("screen-hub").classList.add("hidden");
+  document.getElementById("screen-login").classList.remove("hidden");
+}
+
+function resetGameProgress() {
+  state.completed = { 1: false, 2: false, 3: false, 4: false, 5: false };
+  state.currentStation = 0;
+  state.mistakes = 0;
+  state.mistakeDetails = [];
+
+  for (let i = 1; i <= 5; i++) {
+    const pin = document.getElementById(`pin-${i}`);
+    if (pin) {
+      pin.classList.remove("done");
+      const chk = pin.querySelector(".pin-check");
+      if (chk) chk.classList.add("hidden");
+    }
+    const digitEl = document.getElementById(`digit-${i}`);
+    if (digitEl) {
+      digitEl.textContent = "?";
+      digitEl.classList.remove("unlocked");
+    }
+  }
+
+  const chestPin = document.getElementById("pin-chest");
+  if (chestPin) {
+    chestPin.classList.add("locked");
+    chestPin.classList.remove("ready");
+  }
+}
+
+function launchEscapeGame(mode = "standard") {
+  state.mode = mode;
+  resetGameProgress();
+  trackGamePlay(mode);
 
   const badge = document.getElementById("player-badge");
   if (badge) {
-    badge.textContent = state.classCode
-      ? `${state.playerName} (${state.classCode})`
-      : state.playerName;
+    badge.textContent = `${state.playerName} (${state.classCode})`;
   }
 
-  document.getElementById("screen-intro").classList.add("hidden");
+  const soundBtn = document.getElementById("btn-sound");
+  if (soundBtn) {
+    soundBtn.textContent = state.soundOn ? "🔊" : "🔇";
+  }
+
+  document.getElementById("screen-hub").classList.add("hidden");
   document.getElementById("top-bar").classList.remove("hidden");
+
+  const hubBtn = document.getElementById("hub-floating-btn");
+  if (hubBtn) hubBtn.classList.remove("hidden");
+
   showMap();
   playSuccess();
 }
 
+/* === OPUŠTĚNÍ ROZEHRANÉ HRY ZPĚT NA VÝBĚR === */
+function confirmLeaveGame() {
+  const modal = document.getElementById("modal-leave-game");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeLeaveModal() {
+  const modal = document.getElementById("modal-leave-game");
+  if (modal) modal.classList.add("hidden");
+}
+
+function goToHubNow() {
+  closeLeaveModal();
+  resetGameProgress();
+  openHubScreen();
+}
+
+/* === NAVIGACE MEZI OBRAZOVKAMI === */
 function showMap() {
   state.currentStation = 0;
   state.currentHint =
@@ -173,7 +319,7 @@ function showFeedback(text, isOk) {
 const stationConfigs = {
   1: {
     title: "1. Mýtná brána u potoka",
-    desc: "Klikni na kouzelný kámen se slovem, které významem správně patří do věty.",
+    desc: "Klikni na dřevěnou branku se slovem, které významem správně patří do věty, a zvedni závoru!",
     bg: "images/stanoviste-1.jpg",
   },
   2: {
@@ -230,7 +376,7 @@ function openStation(id) {
   if (id === 5) renderScale(body);
 }
 
-/* === MINIHRA 1: MÝTNÁ BRÁNA U POTOKA (10 VĚT - VÝZNAMOVÉ DVOJICE) === */
+/* === MINIHRA 1: MÝTNÁ BRÁNA U POTOKA (15 VĚT – VÝZNAMOVÉ DVOJICE) === */
 function renderStones(container) {
   const questions = [
     {
@@ -293,6 +439,36 @@ function renderStones(container) {
       correct: "mísa",
       hint: "„Mísa“ (nádoba, miska) není vyjmenované slovo po M → píšeme měkké Í.",
     },
+    {
+      sentence: "Na zledovatělé cestě dostal kočár nebezpečný ___.",
+      options: ["smyk", "smích"],
+      correct: "smyk",
+      hint: "„Smyk“ (uklouznutí) je vyjmenované slovo po M → píšeme tvrdé Y.",
+    },
+    {
+      sentence: "Z chaloupky se ozýval veselý dětský ___.",
+      options: ["smyk", "smích"],
+      correct: "smích",
+      hint: "„Smích“ (od smát se) není vyjmenované slovo po M → píšeme měkké Í.",
+    },
+    {
+      sentence: "Maminka šla ___ zašpiněné nádobí po obědě.",
+      options: ["umýt", "umít"],
+      correct: "umýt",
+      hint: "„Umýt“ souvisí se slovem mýt (čistit vodou) → píšeme tvrdé Ý.",
+    },
+    {
+      sentence: "Dřevorubci museli ___ staré nemocné stromy u cesty.",
+      options: ["vymýtit", "vymítit"],
+      correct: "vymýtit",
+      hint: "„Vymýtit“ (vykácet les) souvisí se slovem mýtit → píšeme tvrdé Ý.",
+    },
+    {
+      sentence: "Které jídlo máš ze všech nejraději, pověz ___ to!",
+      options: ["my", "mi"],
+      correct: "mi",
+      hint: "„Pověz mi“ = pověz mně (jedné osobě) → píšeme měkké I.",
+    },
   ];
   let idx = 0;
 
@@ -304,11 +480,21 @@ function renderStones(container) {
         <div class="step-counter">Věta ${idx + 1} z ${questions.length}</div>
         <div>${q.sentence}</div>
       </div>
-      <div class="mirrors-row">
-        ${q.options.map((opt) => `<button class="oval-mirror" data-val="${opt}">${opt}</button>`).join("")}
+      <div class="gates-row">
+        ${q.options
+          .map(
+            (opt) => `
+          <button class="toll-gate-btn" data-val="${opt}">
+            <span class="gate-bar">🚧</span>
+            <span class="gate-word">${opt}</span>
+            <span class="gate-sub">Zvednout závoru</span>
+          </button>
+        `,
+          )
+          .join("")}
       </div>
     `;
-    container.querySelectorAll(".oval-mirror").forEach((btn) => {
+    container.querySelectorAll(".toll-gate-btn").forEach((btn) => {
       btn.onclick = () => {
         if (btn.dataset.val === q.correct) {
           playSuccess();
@@ -326,13 +512,14 @@ function renderStones(container) {
           );
           playError();
           showFeedback(
-            "Tenhle kámen klouže! Zkus druhý kámen (nebo klikni na mývala Míšu vpravo dole).",
+            "Tahle branka zůstala zavřená! Zkus druhou branku (nebo klikni na mývala Míšu vpravo dole).",
             false,
           );
         }
       };
     });
   }
+
   draw();
 }
 
@@ -691,20 +878,25 @@ function renderChests(container) {
   draw();
 }
 
-/* === MINIHRA 3: BLUDIŠTĚ PŘES LESNÍ MÝTINU (10 KROKŮ, PAVUČINA + KROK ZPĚT) === */
+/* === MINIHRA 3: BLUDIŠTĚ PŘES LESNÍ MÝTINU (15 KROKŮ, PAVUČINA + KROK ZPĚT) === */
 function renderMaze(container) {
   const pathCoords = [
     [0, 0], // 0: Start
     [1, 0], // 1
     [2, 0], // 2
-    [2, 1], // 3
-    [2, 2], // 4
-    [1, 2], // 5
-    [0, 2], // 6
-    [0, 3], // 7
-    [1, 3], // 8
-    [2, 3], // 9
-    [3, 3], // 10: Cíl 🏆
+    [3, 0], // 3
+    [4, 0], // 4
+    [4, 1], // 5
+    [3, 1], // 6
+    [2, 1], // 7
+    [1, 1], // 8
+    [0, 1], // 9
+    [0, 2], // 10
+    [1, 2], // 11
+    [2, 2], // 12
+    [3, 2], // 13
+    [4, 2], // 14
+    [4, 3], // 15: Cíl 🏆
   ];
 
   const steps = [
@@ -753,7 +945,7 @@ function renderMaze(container) {
       },
     },
     {
-      prompt: "5. Jsi v polovině cesty. Vyber správnou větu:",
+      prompt: "5. Vyber správnou větu na dalším rozcestí:",
       good: {
         label: "Po umytí rukou zůstaly v umyvadle bílé mydlinky.",
         hint: "„umytí“ (od MÝT) i „mydlinky“ (od MÝDLO) mají tvrdé Y.",
@@ -786,7 +978,7 @@ function renderMaze(container) {
       },
     },
     {
-      prompt: "8. Zbývají poslední tři kroky! Vyber správnou větu:",
+      prompt: "8. Jsi v polovině cesty! Vyber správnou větu:",
       good: {
         label: "Z poraněné kůry smrku vytékala lepkavá míza.",
         hint: "„míza“ není vyjmenované slovo po M → měkké Í.",
@@ -797,7 +989,7 @@ function renderMaze(container) {
       },
     },
     {
-      prompt: "9. Předposlední krok! Která věta je bez chyby?",
+      prompt: "9. Která věta je bez pravopisné chyby?",
       good: {
         label: "Nezapomeň večer pečlivě zamykat zahradní branku.",
         hint: "„zamykat“ je vyjmenované slovo po M → tvrdé Y.",
@@ -808,7 +1000,7 @@ function renderMaze(container) {
       },
     },
     {
-      prompt: "10. Poslední krok k bráně! Otevři správnou větu:",
+      prompt: "10. Kudy povede další krok přes mýtinu?",
       good: {
         label: "Vítr rozfoukal po louce bílé chmýří pampelišek.",
         hint: "„chmýří“ je vyjmenované slovo po M → tvrdé Ý.",
@@ -818,6 +1010,61 @@ function renderMaze(container) {
         hint: "Chyba! „chmýří“ je vyjmenované slovo po M, píšeme tvrdé Ý.",
       },
     },
+    {
+      prompt: "11. Pozor na chytáky! Která věta je správně?",
+      good: {
+        label: "Včera odpoledne vál přes mýtinu jen mírný vánek.",
+        hint: "„mýtinu“ (od MÝTIT) má tvrdé Ý, ale „mírný“ (mír) má měkké Í.",
+      },
+      bad: {
+        label: "Od potoka foukal příjemný a mýrný vítr.",
+        hint: "Chyba! Slovo „mírný“ (od mír) není vyjmenované slovo → píšeme měkké Í.",
+      },
+    },
+    {
+      prompt: "12. Vyber správnou větu na lesním ukazateli:",
+      good: {
+        label: "Ten starý myslivec se v lese nikdy nezmýlí.",
+        hint: "„myslivec“ (myslet) i „nezmýlí“ (mýlit se) mají tvrdé Y/Ý.",
+      },
+      bad: {
+        label: "Ani zkušený stopař se občas nezmílí v cestě.",
+        hint: "Chyba! Slovo „nezmýlí“ je od vyjmenovaného slova MÝLIT SE → tvrdé Ý.",
+      },
+    },
+    {
+      prompt: "13. Zbývají poslední tři kroky! Která věta je správně?",
+      good: {
+        label: "K našemu táboráku se náhodou nachomýtl zvědavý ježek.",
+        hint: "„nachomýtl“ je vyjmenované slovo po M → píšeme tvrdé Ý.",
+      },
+      bad: {
+        label: "Kolem stanu se přichomítl malý zatoulaný pes.",
+        hint: "Chyba! „přichomýtl“ je od vyjmenovaného slova NACHOMÝTNOUT SE → tvrdé Ý.",
+      },
+    },
+    {
+      prompt: "14. Předposlední krok! Otevři správnou větu:",
+      good: {
+        label: "Horský průsmyk byl po nočním dešti celý rozblácený.",
+        hint: "„průsmyk“ je příbuzné ke slovu SMYK → píšeme tvrdé Y.",
+      },
+      bad: {
+        label: "Úzký skalní průsmik vedl až na druhou stranu hory.",
+        hint: "Chyba! „průsmyk“ souvisí se slovem SMYK → píšeme tvrdé Y.",
+      },
+    },
+    {
+      prompt: "15. Poslední krok k cíli! Která věta je bez chyby?",
+      good: {
+        label: "Každý správný strážce přírody musí o lese přemýšlet.",
+        hint: "„přemýšlet“ je příbuzné ke slovu MYSLIT → píšeme tvrdé Ý.",
+      },
+      bad: {
+        label: "Dlouho jsme museli přemíšlet nad těžkou hádankou.",
+        hint: "Chyba! „přemýšlet“ souvisí se slovem MYSLIT → píšeme tvrdé Ý.",
+      },
+    },
   ];
 
   let stepIdx = 0;
@@ -825,10 +1072,10 @@ function renderMaze(container) {
   let swapOrder = false;
 
   function renderSvgMaze(currentStep, showWeb) {
-    const cols = 4;
+    const cols = 5;
     const rows = 4;
-    const cell = 68;
-    const pad = 16;
+    const cell = 58;
+    const pad = 14;
     const w = cols * cell + pad * 2;
     const h = rows * cell + pad * 2;
 
@@ -846,13 +1093,13 @@ function renderMaze(container) {
         const y = pad + r * cell;
         if (!isPath(c, r)) {
           cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="12"
-                  fill="url(#forestWall)" stroke="#1b4332" stroke-width="2.5" />
+            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
+                  fill="url(#forestWall)" stroke="#1b4332" stroke-width="2" />
           `;
         } else {
           const visited = isVisited(c, r);
           cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="12"
+            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
                   fill="${visited ? "rgba(254, 243, 199, 0.96)" : "rgba(255, 251, 235, 0.78)"}"
                   stroke="${visited ? "#f59e0b" : "rgba(82, 183, 136, 0.55)"}" stroke-width="${visited ? "2.5" : "1.5"}" />
           `;
@@ -880,21 +1127,21 @@ function renderMaze(container) {
           </filter>
         </defs>
 
-        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="20"
+        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="18"
               fill="rgba(19, 34, 23, 0.85)" stroke="#52b788" stroke-width="4" />
 
         ${cellsSvg}
 
-        <text x="${pad + cell / 2}" y="${pad + 14}" text-anchor="middle" font-size="10" font-weight="800" fill="#1b4332">START</text>
+        <text x="${pad + cell / 2}" y="${pad + 13}" text-anchor="middle" font-size="9" font-weight="800" fill="#1b4332">START</text>
 
         <g transform="translate(${goalX}, ${goalY})">
-          <circle r="22" fill="#fef08a" opacity="0.9" />
-          <text y="8" text-anchor="middle" font-size="26">🏆</text>
+          <circle r="19" fill="#fef08a" opacity="0.9" />
+          <text y="7" text-anchor="middle" font-size="22">🏆</text>
         </g>
 
         <g transform="translate(${playerX}, ${playerY})" filter="url(#softShadow)">
-          <circle r="23" fill="${showWeb ? "#fee2e2" : "#fffbeb"}" stroke="${showWeb ? "#dc2626" : "#d97706"}" stroke-width="3" />
-          <text y="8" text-anchor="middle" font-size="25">${showWeb ? "🕸️" : "🦝"}</text>
+          <circle r="20" fill="${showWeb ? "#fee2e2" : "#fffbeb"}" stroke="${showWeb ? "#dc2626" : "#d97706"}" stroke-width="3" />
+          <text y="7" text-anchor="middle" font-size="22">${showWeb ? "🕸️" : "🦝"}</text>
         </g>
       </svg>
     `;
@@ -914,7 +1161,7 @@ function renderMaze(container) {
           <div class="maze-layout">
             ${renderSvgMaze(steps.length, false)}
             <div class="maze-controls-card">
-              <div class="step-counter">Cíl dosažen! 10 / 10 kroků</div>
+              <div class="step-counter">Cíl dosažen! ${steps.length} / ${steps.length} kroků</div>
               <p class="maze-prompt">🦝 Mýval Míša úspěšně přešel celou stezku přes mýtinu!</p>
             </div>
           </div>
@@ -962,12 +1209,12 @@ function renderMaze(container) {
   draw();
 }
 
-/* === MINIHRA 4: ZÁPISNÍK LESNÍHO STRÁŽCE (3 HLÁŠENÍ, OZNAČ 4 CHYBY + ODESLÁNÍ) === */
+/* === MINIHRA 4: ZÁPISNÍK LESNÍHO STRÁŽCE (3 HLÁŠENÍ, OZNAČ 4 CHYBY – BEZ PROZRAZENÍ) === */
 function renderBook(container) {
   const letters = [
     {
       title: "1. hlášení: Zápis z ranní pochůzky kolem potoka",
-      hint: "V 1. zápisu hledej 4 chyby ve vyjmenovaných slovech: zamykat, myslím, hmyz a chmýří (slova mírný, komín a maliny jsou správně!).",
+      hint: "Pozor na chytáky! Slova „mírný“ a „vítr“ jsou napsaná správně. Hledej 4 chyby přímo ve vyjmenovaných slovech po M.",
       tokens: [
         { t: "Dnes", err: false },
         { t: "ráno", err: false },
@@ -997,7 +1244,7 @@ function renderBook(container) {
     },
     {
       title: "2. hlášení: Vzkaz od mývala Míši",
-      hint: "Ve 2. vzkazu jsou 4 chyby: umýt, mýdlem, myška a mýval (slova miska, míchat a milý jsou napsaná správně!).",
+      hint: "Nenech se nachytat! Slova „milý“, „miska“ a „míchat“ mají měkké i/í správně. Hledej 4 chyby v ostatních slovech od M.",
       tokens: [
         { t: "Milý", err: false },
         { t: "kamaráde,", err: false },
@@ -1028,7 +1275,7 @@ function renderBook(container) {
     },
     {
       title: "3. hlášení: Zpráva od staré mýtné brány",
-      hint: "Ve 3. zprávě najdi 4 chyby: mýtina, mýto, smyk a nemýlí (slova místo, míza a smích jsou správně!).",
+      hint: "Pozor na chytáky! Slova „místě“, „mízou“ a „smíchem“ jsou správně. Najdi 4 chyby ve vyjmenovaných a příbuzných slovech po M.",
       tokens: [
         { t: "Za", err: false },
         { t: "kopcem", err: false },
@@ -1216,12 +1463,13 @@ function renderBook(container) {
   draw();
 }
 
-/* === MINIHRA 5: LESNÍ HÁDANKY U STARÉHO PAŘEZU (ROVNORAMENNÁ VÁHA) === */
+/* === MINIHRA 5: LESNÍ HÁDANKY U STARÉHO PAŘEZU (15 HÁDANEK, NÁPOVĚDA NEPROZRAZUJE) === */
 function renderScale(container) {
   const riddles = [
     {
       question:
         "1. hádanka: Jak se říká jemnému, lehounkému peříčku nebo bílým chomáčkům pampelišky?",
+      clue: "Hledané slovo začíná na CHM- a patří mezi vyjmenovaná slova po M (píšeme v něm tvrdé Ý).",
       options: [
         {
           text: "chmýří",
@@ -1232,18 +1480,19 @@ function renderScale(container) {
         {
           text: "chmíří",
           ok: false,
-          hint: "Pozor! Slovo „chmýří“ patří mezi vyjmenovaná slova po M → patří tam tvrdé Ý.",
+          hint: "Význam je správný, ale tohle slovo patří mezi vyjmenovaná slova po M → zkontroluj i/y!",
         },
         {
           text: "míza",
           ok: false,
-          hint: "„míza“ je šťáva uvnitř stromu, ne lehké chomáčky pampelišky.",
+          hint: "„míza“ je lepkavá šťáva uvnitř stromu, ne lehké chomáčky pampelišky.",
         },
       ],
     },
     {
       question:
         "2. hádanka: Jak se nazýval poplatek, který se dříve platil za průjezd přes most nebo bránu?",
+      clue: "Hledané slovo má jen 4 písmena, začíná na M- a dal podle něj jméno prvnímu stanovišti.",
       options: [
         {
           text: "mýto",
@@ -1254,7 +1503,7 @@ function renderScale(container) {
         {
           text: "míto",
           ok: false,
-          hint: "„mýto“ patří mezi vyjmenovaná slova po M → píšeme tvrdé Ý.",
+          hint: "Pozor na pravopis! Toto slovo patří mezi vyjmenovaná slova po M.",
         },
         {
           text: "místo",
@@ -1266,6 +1515,7 @@ function renderScale(container) {
     {
       question:
         "3. hádanka: Jakým slovem označíme kácení stromů v lese, po kterém vznikne volná mýtina?",
+      clue: "Od tohoto slovesa je odvozeno podstatné jméno „mýtina“ (vykácený kus lesa).",
       options: [
         {
           text: "mýtit",
@@ -1276,18 +1526,19 @@ function renderScale(container) {
         {
           text: "mítit",
           ok: false,
-          hint: "Slovo „mýtit“ je vyjmenované slovo po M → patří tam tvrdé Ý.",
+          hint: "Význam sedí, ale je to vyjmenované slovo po M → podívej se na první slabiku!",
         },
         {
           text: "míchat",
           ok: false,
-          hint: "„míchat“ znamená promíchávat, ne kácet stromy.",
+          hint: "„míchat“ znamená promíchávat lžící, ne kácet stromy.",
         },
       ],
     },
     {
       question:
         "4. hádanka: Jak řekneme, když se někdo náhodou a nečekaně objeví na nějakém místě?",
+      clue: "Je to dlouhé vyjmenované slovo po M začínající předponou na- (na-cho-...).",
       options: [
         {
           text: "nachomýtnout se",
@@ -1298,18 +1549,19 @@ function renderScale(container) {
         {
           text: "nachomítnout se",
           ok: false,
-          hint: "Slovo „nachomýtnout se“ patří mezi vyjmenovaná slova po M → píšeme tvrdé Ý.",
+          hint: "Pozor! Tohle dlouhé slovo patří mezi vyjmenovaná slova po M → oprav i/y.",
         },
         {
           text: "namydlit se",
           ok: false,
-          hint: "„namydlit se“ znamená umýt se mýdlem, ne náhodou se někde objevit.",
+          hint: "„namydlit se“ znamená potřít se mýdlem, ne náhodou se někde objevit.",
         },
       ],
     },
     {
       question:
         "5. hádanka: Jak jedním slovem nazveme nebezpečné uklouznutí kol auta nebo saní na ledu?",
+      clue: "Hledané slovo má 4 písmena, začíná na SM- a je příbuzné ke slovu „smyčka“.",
       options: [
         {
           text: "smyk",
@@ -1320,12 +1572,242 @@ function renderScale(container) {
         {
           text: "smik",
           ok: false,
-          hint: "Slovo „smyk“ je vyjmenované slovo po M → patří tam tvrdé Y.",
+          hint: "Význam je správný, ale je to vyjmenované slovo po M → zkontroluj y/i!",
         },
         {
           text: "smích",
           ok: false,
-          hint: "„smích“ je projev radosti, ne uklouznutí na cestě.",
+          hint: "„smích“ je veselý projev radosti, ne uklouznutí na cestě.",
+        },
+      ],
+    },
+    {
+      question:
+        "6. hádanka: Jak se jmenuje drobný lesní hlodavec s dlouhým ocáskem, který stojí hned na začátku řady vyjmenovaných slov po M?",
+      clue: "První vyjmenované slovo po M – má 3 písmena.",
+      options: [
+        {
+          text: "myš",
+          ok: true,
+          explain:
+            "Správně! „myš“ je hned první vyjmenované slovo po M → píšeme tvrdé Y.",
+        },
+        {
+          text: "miš",
+          ok: false,
+          hint: "Tohle zvířátko je první vyjmenované slovo po M → patří tam tvrdé Y!",
+        },
+        {
+          text: "mýval",
+          ok: false,
+          hint: "„mýval“ je mnohem větší šelma s pruhovaným ocasem, ne drobný hlodavec.",
+        },
+      ],
+    },
+    {
+      question:
+        "7. hádanka: Co používáme spolu s vodou k mytí rukou, aby se vytvořily voňavé bublinky?",
+      clue: "Hledané slovo je příbuzné ke slovu „mydlinky“ a začíná na MÝ-.",
+      options: [
+        {
+          text: "mýdlo",
+          ok: true,
+          explain:
+            "Výborně! „mýdlo“ je vyjmenované slovo po M → píšeme tvrdé Ý.",
+        },
+        {
+          text: "mídlo",
+          ok: false,
+          hint: "Pozor! Od tohoto slova jsou „mydlinky“ → patří do vyjmenovaných slov po M.",
+        },
+        {
+          text: "mísa",
+          ok: false,
+          hint: "„mísa“ je kuchyňská nádoba, ne věc na mytí rukou.",
+        },
+      ],
+    },
+    {
+      question:
+        "8. hádanka: Jaké sloveso vyjadřuje činnost, kdy otáčíme klíčem v zámku, aby nikdo nemohl vstoupit?",
+      clue: "Opak slova „odemykat“ – začíná na ZA- a má v sobě tvrdé Y.",
+      options: [
+        {
+          text: "zamykat",
+          ok: true,
+          explain:
+            "Skvěle! „zamykat“ je vyjmenované slovo po M → píšeme tvrdé Y.",
+        },
+        {
+          text: "zamikat",
+          ok: false,
+          hint: "Pozor na pravopis! Toto sloveso patří mezi vyjmenovaná slova po M.",
+        },
+        {
+          text: "míchat",
+          ok: false,
+          hint: "„míchat“ znamená promíchávat, ne zavírat dveře na klíč.",
+        },
+      ],
+    },
+    {
+      question:
+        "9. hádanka: Jak souhrnně nazýváme všechny brouky, včely, motýly a komáry?",
+      clue: "Hledané slovo má 4 písmena, začíná na HM- a označuje drobné šestinohé živočichy.",
+      options: [
+        {
+          text: "hmyz",
+          ok: true,
+          explain:
+            "Přesně tak! „hmyz“ je vyjmenované slovo po M → píšeme tvrdé Y.",
+        },
+        {
+          text: "hmiz",
+          ok: false,
+          hint: "Význam sedí, ale je to vyjmenované slovo po M → oprav i/y!",
+        },
+        {
+          text: "myš",
+          ok: false,
+          hint: "„myš“ je savec se srstí, ne brouk ani motýl.",
+        },
+      ],
+    },
+    {
+      question:
+        "10. hádanka: Jak se říká medvídkovi s černou maskou kolem očí, který si rád oplachuje potravu ve vodě?",
+      clue: "Je to náš průvodce Míša – jeho zvířecí druh je vyjmenované slovo po M.",
+      options: [
+        {
+          text: "mýval",
+          ok: true,
+          explain:
+            "Paráda! „mýval“ je vyjmenované slovo po M → píšeme tvrdé Ý.",
+        },
+        {
+          text: "míval",
+          ok: false,
+          hint: "„míval“ znamená dříve měl. Zvíře s pruhovaným ocasem je vyjmenované slovo s Ý!",
+        },
+        {
+          text: "myslivec",
+          ok: false,
+          hint: "„myslivec“ je člověk pečující o les, ne lesní zvíře s maskou.",
+        },
+      ],
+    },
+    {
+      question:
+        "11. hádanka: Jak jedním slovem nazveme úzký horský průchod mezi dvěma hřebeny hor?",
+      clue: "Slovo začíná předponou prů- a jeho druhá část je příbuzná ke slovu „smyk“.",
+      options: [
+        {
+          text: "průsmyk",
+          ok: true,
+          explain:
+            "Výborně! „průsmyk“ je slovo příbuzné ke slovu SMYK → píšeme tvrdé Y.",
+        },
+        {
+          text: "průsmik",
+          ok: false,
+          hint: "Pozor! Toto slovo je příbuzné k vyjmenovanému slovu SMYK → zkontroluj y/i.",
+        },
+        {
+          text: "průhled",
+          ok: false,
+          hint: "„průhled“ znamená výhled skrz něco, ne úzkou horskou cestu.",
+        },
+      ],
+    },
+    {
+      question:
+        "12. hádanka: Jaké podstatné jméno znamená chybu nebo nedopatření, které uděláme, když se zmýlíme?",
+      clue: "Začíná na O- (o-m_l) a souvisí se slovesem „mýlit se“.",
+      options: [
+        {
+          text: "omyl",
+          ok: true,
+          explain:
+            "Skvěle! „omyl“ je příbuzné k vyjmenovanému slovu MÝLIT SE → píšeme tvrdé Y.",
+        },
+        {
+          text: "omil",
+          ok: false,
+          hint: "Pozor! Slovo je příbuzné k vyjmenovanému slovu MÝLIT SE → patří tam tvrdé Y.",
+        },
+        {
+          text: "smích",
+          ok: false,
+          hint: "„smích“ není chyba ani nedopatření.",
+        },
+      ],
+    },
+    {
+      question:
+        "13. hádanka: Jak nazýváme člověka, který se stará o zvěř a les a nosí zelenou kamizolu?",
+      clue: "Toto slovo je příbuzné k vyjmenovanému slovu „myslit“ (myslet).",
+      options: [
+        {
+          text: "myslivec",
+          ok: true,
+          explain:
+            "Správně! „myslivec“ je slovo příbuzné ke slovu MYSLIT → píšeme tvrdé Y.",
+        },
+        {
+          text: "mislivec",
+          ok: false,
+          hint: "Toto povolání je příbuzné k vyjmenovanému slovu MYSLIT → oprav i/y!",
+        },
+        {
+          text: "mýtný",
+          ok: false,
+          hint: "„mýtný“ vybíral poplatky u brány, nestaral se o lesní zvěř.",
+        },
+      ],
+    },
+    {
+      question:
+        "14. hádanka: Jak se říká jemným bílým bublinkám, které vzniknou na rukou při mytí mýdlem?",
+      clue: "Slovo začíná na MYD- a je přímo odvozené od slova „mýdlo“.",
+      options: [
+        {
+          text: "mydlinky",
+          ok: true,
+          explain:
+            "Paráda! „mydlinky“ jsou příbuzné ke slovu MÝDLO → píšeme tvrdé Y.",
+        },
+        {
+          text: "midlinky",
+          ok: false,
+          hint: "Pozor! Od slova MÝDLO odvozujeme slova s tvrdým Y.",
+        },
+        {
+          text: "maliny",
+          ok: false,
+          hint: "„maliny“ jsou sladké lesní plody, ne bublinky z mýdla.",
+        },
+      ],
+    },
+    {
+      question:
+        "15. hádanka: Jak se nazývá slunný, otevřený prostor uprostřed lesa, kde byly stromy vymýceny?",
+      clue: "Název celé naší kouzelné hry je Tajemství kouzelné ___!",
+      options: [
+        {
+          text: "mýtina",
+          ok: true,
+          explain:
+            "Výborně! „mýtina“ je příbuzná ke slovu MÝTIT → píšeme tvrdé Ý.",
+        },
+        {
+          text: "mítina",
+          ok: false,
+          hint: "Pozor! Toto slovo souvisí s vyjmenovaným slovem MÝTIT → oprav i/y!",
+        },
+        {
+          text: "místnost",
+          ok: false,
+          hint: "„místnost“ je pokoj uvnitř domu, ne otevřený prostor v lese.",
         },
       ],
     },
@@ -1456,7 +1938,7 @@ function renderScale(container) {
 
   function draw() {
     const r = riddles[idx];
-    state.currentHint = `Nápověda k ${idx + 1}. hádance: ${r.options.find((o) => o.ok).explain}`;
+    state.currentHint = `Nápověda k ${idx + 1}. hádance: ${r.clue}`;
 
     container.innerHTML = `
       <div class="scale-arena">
@@ -1509,18 +1991,6 @@ function renderScale(container) {
 
 /* === FINÁLNÍ BRÁNA SE ZÁMKEM === */
 function openChestModal() {
- /* const doneCount = Object.values(state.completed).filter(Boolean).length;
-  if (doneCount < 5) {
-    playError();
-    state.currentHint = `Brána je ještě zamčená! Splň nejdříve všech 5 stanovišť (máš ${doneCount} z 5).`;
-    const hintEl = document.getElementById("guide-hint");
-    const bubble = document.getElementById("guide-bubble");
-    if (hintEl) hintEl.textContent = state.currentHint;
-    if (bubble) bubble.classList.remove("hidden");
-    return;
-  } 
-    */
-
   const errEl = document.getElementById("chest-error");
   const inputEl = document.getElementById("final-code-input");
   const modalEl = document.getElementById("modal-chest");
@@ -1563,9 +2033,11 @@ function sendResultsToGoogleSheet() {
     mode: "no-cors",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      event: "finish_game",
       date: new Date().toISOString(),
       name: state.playerName,
       classCode: state.classCode || "Volná hra",
+      mode: state.mode,
       mistakesCount: state.mistakes,
       mistakes: state.mistakeDetails.join(" | "),
     }),
@@ -1575,6 +2047,8 @@ function sendResultsToGoogleSheet() {
 function showVictory() {
   const guideWidget = document.getElementById("guide-widget");
   if (guideWidget) guideWidget.classList.add("hidden");
+  const hubBtn = document.getElementById("hub-floating-btn");
+  if (hubBtn) hubBtn.classList.add("hidden");
   document.getElementById("screen-map").classList.add("hidden");
   document.getElementById("top-bar").classList.add("hidden");
   document.getElementById("screen-victory").classList.remove("hidden");
@@ -1606,4 +2080,23 @@ document.addEventListener("click", (e) => {
   if (!widget.contains(e.target)) {
     bubble.classList.add("hidden");
   }
+});
+
+/* === OBNOVENÍ PŘÍSTUPU PŘI OBNOVENÍ STRÁNKY === */
+window.addEventListener("DOMContentLoaded", () => {
+  const saved = sessionStorage.getItem("mytina_auth");
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.classCode) {
+        state.playerName = parsed.playerName || "Strážce mýtiny";
+        state.classCode = parsed.classCode;
+        openHubScreen();
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById("class-code")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") verifyCodeAndOpenHub();
+  });
 });

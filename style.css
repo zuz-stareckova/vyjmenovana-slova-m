@@ -42,6 +42,40 @@ h3 {
   color: #f0fdf4;
 }
 
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.game-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Rubik", sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #f0fdf4;
+}
+
+.title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #95d5b2;
+  background: #d8f3dc;
+}
+
+@media (max-width: 920px) {
+  .game-title {
+    font-size: 0.9rem;
+  }
+  .player-tag {
+    display: none;
+  }
+}
+
 /* === TLAČÍTKA === */
 .btn-primary {
   background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
@@ -85,7 +119,38 @@ h3 {
   background: #40916c;
 }
 
-/* === 1. ÚVODNÍ OBRAZOVKA S OBRÁZKEM MÝTINY === */
+.btn-wood:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Plovoucí tlačítko pro návrat na výběr hry (vlevo dole) */
+.back-to-hub {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 90;
+  background: rgba(24, 52, 36, 0.94);
+  color: #f0fdf4;
+  border: 2px solid #95d5b2;
+  border-radius: 14px;
+  padding: 10px 16px;
+  font-family: "Rubik", sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+}
+
+.back-to-hub:hover {
+  background: #2d6a4f;
+  transform: translateY(-2px);
+}
+
+/* === 1. ÚVODNÍ OBRAZOVKA A PŘIHLÁŠENÍ === */
 .intro-hero {
   min-height: 100vh;
   background-image: url("images/mapa-mytiny.jpg");
@@ -192,6 +257,109 @@ h3 {
   outline: none;
   border-color: #d97706;
   box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+}
+
+.login-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1.5px solid #ef4444;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  width: 100%;
+  max-width: 310px;
+}
+
+/* === ROZCESTNÍK HER A ÚROVNÍ === */
+.hub-card {
+  position: relative;
+  z-index: 2;
+  max-width: 880px;
+  width: 100%;
+  background: rgba(250, 253, 248, 0.94);
+  backdrop-filter: blur(8px);
+  border: 3px solid #52b788;
+  border-radius: 24px;
+  padding: 24px 28px;
+  text-align: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+.hub-card h2 {
+  font-size: 1.65rem;
+  margin-bottom: 6px;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 12px;
+  text-align: left;
+}
+
+.hub-option-card {
+  background: #ffffff;
+  border: 2.5px solid #52b788;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.12);
+}
+
+.hub-option-card.active-mode {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+}
+
+.hub-option-card.coming-soon {
+  opacity: 0.82;
+  background: #f8fafc;
+  border-style: dashed;
+}
+
+.hub-option-card h3 {
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.hub-option-card p {
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: #374151;
+}
+
+.mode-tag {
+  display: inline-block;
+  align-self: flex-start;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.mode-tag-soft {
+  background: #d8f3dc;
+  color: #1b4332;
+  border-color: #52b788;
+}
+
+.mode-tag-trainer {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #38bdf8;
+}
+
+@media (max-width: 780px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* === 2. HLAVNÍ MAPA MÝTINY A IKONKY === */
@@ -395,7 +563,7 @@ h3 {
   border: 2px solid #ef4444;
 }
 
-/* === MINIHRA 1: KOUZELNÉ KAMENY U POTOKA === */
+/* === MINIHRA 1: DŘEVĚNÉ MÝTNÉ BRANKY U POTOKA === */
 .mirror-sentence-box {
   background: rgba(255, 255, 255, 0.92);
   border: 2px dashed #2d6a4f;
@@ -407,56 +575,87 @@ h3 {
   margin-bottom: 20px;
 }
 
-.mirrors-row {
+.gates-row {
   display: flex;
   justify-content: center;
-  gap: 32px;
+  gap: 36px;
   flex-wrap: wrap;
+  margin-top: 10px;
 }
 
-.oval-mirror {
-  width: 175px;
-  height: 215px;
-  border-radius: 48%;
-  background: linear-gradient(
-    135deg,
-    #e0f2fe 0%,
-    #bae6fd 45%,
-    #f0f9ff 55%,
-    #7dd3fc 100%
-  );
-  border: 10px solid #2d6a4f;
+.toll-gate-btn {
+  position: relative;
+  width: 215px;
+  min-height: 165px;
+  padding: 22px 16px 16px;
+  border-radius: 22px 22px 12px 12px;
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  border: 6px solid #6b3e1e;
   box-shadow:
-    inset 0 0 20px rgba(255, 255, 255, 0.9),
-    0 10px 20px rgba(0, 0, 0, 0.25),
-    0 0 0 3px #fbbf24;
+    inset 0 0 0 3px #b45309,
+    0 10px 22px rgba(0, 0, 0, 0.35);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-family: "Rubik", sans-serif;
-  font-size: 1.45rem;
-  font-weight: 800;
-  color: #0c4a6e;
+  gap: 6px;
   cursor: pointer;
-  transition: transform 0.2s;
-  position: relative;
-  overflow: hidden;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease;
 }
 
-.oval-mirror::after {
+.toll-gate-btn::before {
   content: "";
   position: absolute;
-  top: -20%;
-  left: -30%;
-  width: 50%;
-  height: 140%;
-  background: rgba(255, 255, 255, 0.45);
-  transform: rotate(25deg);
-  pointer-events: none;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  height: 10px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626,
+    #dc2626 10px,
+    #ffffff 10px,
+    #ffffff 20px
+  );
+  border: 1.5px solid #78350f;
 }
 
-.oval-mirror:hover {
-  transform: scale(1.06);
+.toll-gate-btn:hover {
+  transform: translateY(-4px) scale(1.04);
+  background: linear-gradient(180deg, #fffbeb 0%, #fcd34d 100%);
+  box-shadow:
+    inset 0 0 0 3px #d97706,
+    0 14px 26px rgba(0, 0, 0, 0.42);
+}
+
+.toll-gate-btn:active {
+  transform: translateY(2px);
+}
+
+.gate-bar {
+  font-size: 1.45rem;
+  margin-top: 4px;
+}
+
+.gate-word {
+  font-family: "Rubik", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #3b2313;
+  line-height: 1.1;
+}
+
+.gate-sub {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #78350f;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #d97706;
 }
 
 /* === MINIHRA 2: PŘETAHOVÁNÍ DO 5 TRUHLIČEK + KOŠ === */
@@ -1024,7 +1223,7 @@ h3 {
   color: #166534;
 }
 
-/* === MODÁLNÍ OKNO ZÁMKU === */
+/* === MODÁLNÍ OKNO ZÁMKU A ODCHODU === */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1054,6 +1253,15 @@ h3 {
   border-radius: 20px;
   object-fit: cover;
   border: 3px solid #d97706;
+  margin-bottom: 10px;
+}
+
+.modal-guide-img {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #2d6a4f;
   margin-bottom: 10px;
 }
 
