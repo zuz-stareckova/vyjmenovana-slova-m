@@ -971,39 +971,41 @@ function renderChests(container) {
   draw();
 }
 
-/* === MINIHRA 3: BLUDIŠTĚ PŘES LESNÍ MÝTINU (3. TŘÍDA: 8 KROKŮ / 4. TŘÍDA: 15 KROKŮ) === */
+/* === MINIHRA 3: STEZKA PŘES LESNÍ MÝTINU (3. TŘÍDA: 8 KROKŮ / 4. TŘÍDA: 15 KROKŮ) === */
 function renderMaze(container) {
   const isEasy = state.mode === "easy";
 
+  // 3. třída: 5x4 mřížka (9 kamenů = start + 8 kroků)
+  // 4. třída: 8x6 mřížka (16 kamenů = start + 15 kroků, klikatá stezka přes les)
   const pathCoords = isEasy
     ? [
         [0, 0],
-        [1, 0],
-        [2, 0],
-        [2, 1],
-        [1, 1],
-        [1, 2],
-        [2, 2],
-        [3, 2],
-        [3, 3],
-      ]
-    : [
-        [0, 0],
-        [1, 0],
-        [2, 0],
-        [3, 0],
-        [4, 0],
-        [4, 1],
-        [3, 1],
-        [2, 1],
-        [1, 1],
         [0, 1],
-        [0, 2],
+        [1, 1],
         [1, 2],
         [2, 2],
+        [2, 1],
+        [3, 1],
         [3, 2],
         [4, 2],
-        [4, 3],
+      ]
+    : [
+        [0, 1], // START (vlevo)
+        [1, 1],
+        [1, 2],
+        [1, 3],
+        [1, 4],
+        [2, 4],
+        [3, 4],
+        [3, 3],
+        [3, 2],
+        [3, 1],
+        [4, 1],
+        [5, 1],
+        [5, 2],
+        [5, 3],
+        [6, 3],
+        [7, 3], // CÍL (vpravo)
       ];
 
   const allSteps = [
@@ -1181,10 +1183,11 @@ function renderMaze(container) {
   let swapOrder = false;
 
   function renderSvgMaze(currentStep, showWeb) {
-    const cols = isEasy ? 4 : 5;
-    const rows = 4;
-    const cell = isEasy ? 66 : 58;
-    const pad = 14;
+    // 3. třída: 5x4 | 4. třída: 8x6
+    const cols = isEasy ? 5 : 8;
+    const rows = isEasy ? 4 : 6;
+    const cell = isEasy ? 56 : 44;
+    const pad = 12;
     const w = cols * cell + pad * 2;
     const h = rows * cell + pad * 2;
 
@@ -1195,26 +1198,52 @@ function renderMaze(container) {
         .slice(0, currentStep + 1)
         .some(([pc, pr]) => pc === c && pr === r);
 
+    // Písková čára spojující všechny kameny stezky, aby cesta vypadala souvisle
+    const fullPoints = pathCoords
+      .map(
+        ([c, r]) => `${pad + c * cell + cell / 2},${pad + r * cell + cell / 2}`,
+      )
+      .join(" ");
+
+    const visitedPoints = pathCoords
+      .slice(0, currentStep + 1)
+      .map(
+        ([c, r]) => `${pad + c * cell + cell / 2},${pad + r * cell + cell / 2}`,
+      )
+      .join(" ");
+
     let cellsSvg = "";
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const x = pad + c * cell;
         const y = pad + r * cell;
         if (!isPath(c, r)) {
+          // Lesní okraj kolem stezky (jemný trávník + občas stromeček)
+          const hasTree = (r * 7 + c * 3) % 3 === 0;
           cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
-                  fill="url(#forestWall)" stroke="#1b4332" stroke-width="2" />
+            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="8"
+                  fill="url(#forestWall)" stroke="#1b4332" stroke-width="1.5" opacity="0.92" />
+            ${
+              hasTree
+                ? `<text x="${x + cell / 2}" y="${y + cell / 2 + 5}" text-anchor="middle" font-size="${isEasy ? 18 : 15}" opacity="0.72">🌲</text>`
+                : ""
+            }
           `;
         } else {
           const visited = isVisited(c, r);
           cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
-                  fill="${visited ? "rgba(254, 243, 199, 0.96)" : "rgba(255, 251, 235, 0.78)"}"
-                  stroke="${visited ? "#f59e0b" : "rgba(82, 183, 136, 0.55)"}" stroke-width="${visited ? "2.5" : "1.5"}" />
+            <rect x="${x + 4}" y="${y + 4}" width="${cell - 8}" height="${cell - 8}" rx="10"
+                  fill="${visited ? "rgba(254, 243, 199, 0.98)" : "rgba(255, 251, 235, 0.85)"}"
+                  stroke="${visited ? "#f59e0b" : "rgba(116, 198, 157, 0.75)"}"
+                  stroke-width="${visited ? "2.5" : "1.5"}" />
           `;
         }
       }
     }
+
+    const startCoord = pathCoords[0];
+    const startX = pad + startCoord[0] * cell + cell / 2;
+    const startY = pad + startCoord[1] * cell + 12;
 
     const goalCoord = pathCoords[pathCoords.length - 1];
     const goalX = pad + goalCoord[0] * cell + cell / 2;
@@ -1232,25 +1261,31 @@ function renderMaze(container) {
             <stop offset="100%" stop-color="#1b4332" />
           </linearGradient>
           <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/>
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.35"/>
           </filter>
         </defs>
 
-        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="18"
-              fill="rgba(19, 34, 23, 0.85)" stroke="#52b788" stroke-width="4" />
+        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="16"
+              fill="rgba(19, 34, 23, 0.88)" stroke="#52b788" stroke-width="3.5" />
 
         ${cellsSvg}
 
-        <text x="${pad + cell / 2}" y="${pad + 13}" text-anchor="middle" font-size="9" font-weight="800" fill="#1b4332">START</text>
+        <!-- Pěšina spojující kameny -->
+        <polyline points="${fullPoints}" fill="none" stroke="rgba(253, 230, 138, 0.45)"
+                  stroke-width="${isEasy ? 12 : 10}" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline points="${visitedPoints}" fill="none" stroke="#f59e0b"
+                  stroke-width="${isEasy ? 6 : 5}" stroke-linecap="round" stroke-linejoin="round" />
+
+        <text x="${startX}" y="${startY}" text-anchor="middle" font-size="8" font-weight="800" fill="#1b4332">START</text>
 
         <g transform="translate(${goalX}, ${goalY})">
-          <circle r="19" fill="#fef08a" opacity="0.9" />
-          <text y="7" text-anchor="middle" font-size="22">🏆</text>
+          <circle r="${isEasy ? 17 : 15}" fill="#fef08a" opacity="0.95" />
+          <text y="6" text-anchor="middle" font-size="${isEasy ? 20 : 17}">🏆</text>
         </g>
 
         <g transform="translate(${playerX}, ${playerY})" filter="url(#softShadow)">
-          <circle r="20" fill="${showWeb ? "#fee2e2" : "#fffbeb"}" stroke="${showWeb ? "#dc2626" : "#d97706"}" stroke-width="3" />
-          <text y="7" text-anchor="middle" font-size="22">${showWeb ? "🕸️" : "🦝"}</text>
+          <circle r="${isEasy ? 18 : 16}" fill="${showWeb ? "#fee2e2" : "#fffbeb"}" stroke="${showWeb ? "#dc2626" : "#d97706"}" stroke-width="2.5" />
+          <text y="6" text-anchor="middle" font-size="${isEasy ? 20 : 17}">${showWeb ? "🕸️" : "🦝"}</text>
         </g>
       </svg>
     `;
@@ -1317,7 +1352,6 @@ function renderMaze(container) {
   window._mazePick = choose;
   draw();
 }
-
 /* === MINIHRA 4: ZÁPISNÍK LESNÍHO STRÁŽCE (3. TŘÍDA: 2 HLÁŠENÍ PO 3 CHYBÁCH / 4. TŘÍDA: 3 HLÁŠENÍ PO 4 CHYBÁCH) === */
 function renderBook(container) {
   const isEasy = state.mode === "easy";
