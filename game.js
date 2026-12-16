@@ -2190,10 +2190,12 @@ function closeChestModal() {
 function checkChestCode() {
   const val = document.getElementById("final-code-input").value.trim();
   if (val === FINAL_CODE) {
+    sendResultsToGoogleSheet();
     closeChestModal();
     showVictory();
   } else {
     state.mistakes++;
+    state.mistakesByStation.gate = (state.mistakesByStation.gate || 0) + 1;
     playError();
     document.getElementById("chest-error").classList.remove("hidden");
   }
