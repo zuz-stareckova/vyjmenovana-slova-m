@@ -1,9 +1,10 @@
 /* ==========================================================================
-   TAJEMSTVÍ KOUZELNÉ MÝTINY – Herní logika (4. třída – Vyjmenovaná slova po M)
+   TAJEMSTVÍ KOUZELNÉ MÝTINY – Herní logika (4. třída + 3. třída)
    ========================================================================== */
 
 // Volitelná URL pro Google Apps Script (tabulka výsledků a počítadlo přehrání)
-const GOOGLE_SHEET_URL = "";
+const GOOGLE_SHEET_URL =
+  "https://script.google.com/macros/s/AKfycbymx1b0yaEdAukU0NKjmk-a_uMy_J4spWH-V4Zoem8JIrvQ3FwqvTj93kiM8mH3TU-BNg/exec";
 
 // Platné přístupové kódy (ponechte prázdné pole [], pokud chcete pustit jakýkoliv neprázdný kód)
 const VALID_ACCESS_CODES = ["LES2026", "MYTINA3", "SKOLA"];
@@ -17,33 +18,65 @@ const state = {
   playerName: "Strážce mýtiny",
   classCode: "",
   mode: "standard",
+  startTime: 0,
   completed: { 1: false, 2: false, 3: false, 4: false, 5: false },
   currentStation: 0,
   currentHint:
     "Klikni na kterékoliv ze 5 stanovišť na mapě mýtiny a získej všechny číslice kódu k bráně!",
   soundOn: false,
   mistakes: 0,
+  mistakesByStation: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
   mistakeDetails: [],
+  hintsUsed: 0,
+  hintsByStation: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
 };
+
+function updatePlayCounterUI(count) {
+  const text = `🎮 Odehráno celkem: ${count}×`;
+  const loginCounter = document.getElementById("global-play-counter");
+  const hubCounter = document.getElementById("hub-play-counter");
+  if (loginCounter) loginCounter.textContent = text;
+  if (hubCounter) hubCounter.textContent = text;
+}
+
+async function loadGlobalPlayCounter() {
+  const localFallback = Number(
+    localStorage.getItem("mytina_play_count") || "0",
+  );
+  updatePlayCounterUI(localFallback);
+
+  if (!GOOGLE_SHEET_URL) return;
+
+  try {
+    const res = await fetch(`${GOOGLE_SHEET_URL}?action=stats`);
+    const data = await res.json();
+    if (data && typeof data.totalPlays === "number") {
+      localStorage.setItem("mytina_play_count", String(data.totalPlays));
+      updatePlayCounterUI(data.totalPlays);
+    }
+  } catch (_) {}
+}
 
 /* === POČÍTADLO PŘEHRÁNÍ === */
 function trackGamePlay(modeName) {
   const storageKey = "mytina_play_count";
   const currentCount = Number(localStorage.getItem(storageKey) || "0") + 1;
   localStorage.setItem(storageKey, String(currentCount));
+  updatePlayCounterUI(currentCount);
 
   if (!GOOGLE_SHEET_URL) return;
+  const modeLabel =
+    modeName === "easy" ? "Úniková hra (3. třída)" : "Úniková hra (4. třída)";
+
   fetch(GOOGLE_SHEET_URL, {
     method: "POST",
     mode: "no-cors",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
       event: "start_game",
-      date: new Date().toISOString(),
+      code: state.classCode || "Volná hra",
       name: state.playerName,
-      classCode: state.classCode,
-      mode: modeName,
-      localPlayNumber: currentCount,
+      modeLabel: modeLabel,
     }),
   }).catch(() => {});
 }
@@ -87,6 +120,10 @@ function toggleSound() {
 
 function recordMistake(stationName, detail) {
   state.mistakes++;
+  if (state.currentStation >= 1 && state.currentStation <= 5) {
+    state.mistakesByStation[state.currentStation] =
+      (state.mistakesByStation[state.currentStation] || 0) + 1;
+  }
   const entry = `${stationName}: ${detail}`;
   if (!state.mistakeDetails.includes(entry)) {
     state.mistakeDetails.push(entry);
@@ -94,13 +131,14 @@ function recordMistake(stationName, detail) {
 }
 
 /* === PŘIHLÁŠENÍ KÓDEM A VÝBĚR HRY === */
-function verifyCodeAndOpenHub() {
+async function verifyCodeAndOpenHub() {
   const nameInput = document.getElementById("player-name").value.trim();
   const codeInput = document
     .getElementById("class-code")
     .value.trim()
     .toUpperCase();
   const errEl = document.getElementById("login-error");
+  const loginBtn = document.querySelector("#screen-login .btn-primary");
 
   if (!codeInput) {
     if (errEl) {
@@ -110,7 +148,41 @@ function verifyCodeAndOpenHub() {
     return;
   }
 
-  if (
+  if (errEl) errEl.classList.add("hidden");
+
+  if (GOOGLE_SHEET_URL) {
+    if (loginBtn) {
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Ověřuji kód... ⏳";
+    }
+
+    try {
+      const url = `${GOOGLE_SHEET_URL}?action=check&code=${encodeURIComponent(codeInput)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!data.valid) {
+        if (errEl) {
+          errEl.textContent =
+            data.message || "Neplatný přístupový kód. Zkontroluj překlepy.";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+    } catch (e) {
+      if (errEl) {
+        errEl.textContent =
+          "Nepodařilo se spojit se serverem pro ověření kódu. Zkontroluj připojení k internetu.";
+        errEl.classList.remove("hidden");
+      }
+      return;
+    } finally {
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Pokračovat k výběru hry 🔑";
+      }
+    }
+  } else if (
     VALID_ACCESS_CODES.length > 0 &&
     !VALID_ACCESS_CODES.includes(codeInput)
   ) {
@@ -121,8 +193,6 @@ function verifyCodeAndOpenHub() {
     }
     return;
   }
-
-  if (errEl) errEl.classList.add("hidden");
 
   state.playerName = nameInput || "Strážce mýtiny";
   state.classCode = codeInput;
@@ -170,6 +240,9 @@ function resetGameProgress() {
   state.currentStation = 0;
   state.mistakes = 0;
   state.mistakeDetails = [];
+  state.mistakesByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  state.hintsUsed = 0;
+  state.hintsByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
   for (let i = 1; i <= 5; i++) {
     const pin = document.getElementById(`pin-${i}`);
@@ -196,6 +269,16 @@ function launchEscapeGame(mode = "standard") {
   state.mode = mode;
   resetGameProgress();
   trackGamePlay(mode);
+  state.startTime = Date.now();
+
+  const titleEl = document.querySelector(".game-title");
+  if (titleEl) {
+    const gradeLabel = mode === "easy" ? "3. třída" : "4. třída";
+    titleEl.innerHTML = `
+      <img src="images/myval-pruvodce.jpg" alt="Mýval Míša" class="title-icon" />
+      Tajemství kouzelné lesní mýtiny (${gradeLabel})
+    `;
+  }
 
   const badge = document.getElementById("player-badge");
   if (badge) {
@@ -334,6 +417,8 @@ const stationConfigs = {
   },
   4: {
     title: "4. Zápisník lesního strážce",
+    descEasy:
+      "V zápisu jsou 3 pravopisné chyby. Klikni přímo na chybně napsaná slova a oprav je!",
     desc: "V zápisu jsou 4 pravopisné chyby. Klikni přímo na chybně napsaná slova a oprav je!",
     bg: "images/stanoviste-4.jpg",
   },
@@ -362,7 +447,8 @@ function openStation(id) {
   document.getElementById("station-feedback").classList.add("hidden");
 
   document.getElementById("station-title").textContent = cfg.title;
-  document.getElementById("station-desc").textContent = cfg.desc;
+  document.getElementById("station-desc").textContent =
+    state.mode === "easy" && cfg.descEasy ? cfg.descEasy : cfg.desc;
   document.getElementById("station-bg").style.backgroundImage =
     `url('${cfg.bg}')`;
 
@@ -376,9 +462,9 @@ function openStation(id) {
   if (id === 5) renderScale(body);
 }
 
-/* === MINIHRA 1: MÝTNÁ BRÁNA U POTOKA (15 VĚT – VÝZNAMOVÉ DVOJICE) === */
+/* === MINIHRA 1: MÝTNÁ BRÁNA U POTOKA (3. TŘÍDA: 8 VĚT / 4. TŘÍDA: 15 VĚT) === */
 function renderStones(container) {
-  const questions = [
+  const allQuestions = [
     {
       sentence: "Před jídlem si musíme pořádně ___ ruce mýdlem.",
       options: ["mýt", "mít"],
@@ -422,16 +508,17 @@ function renderStones(container) {
       hint: "„Milý“ (hodný, příjemný) není vyjmenované slovo → píšeme měkké I.",
     },
     {
-      sentence: "Každý člověk se občas v něčem ___.",
-      options: ["mýlí", "milý"],
-      correct: "mýlí",
-      hint: "„Mýlit se“ (dělat chybu, omyl) je vyjmenované slovo po M → píšeme tvrdé Ý.",
-    },
-    {
       sentence: "Malá šedá ___ rychle proběhla podél starého pařezu.",
       options: ["myš", "míš"],
       correct: "myš",
       hint: "Zvířátko „myš“ je hned první vyjmenované slovo po M → píšeme tvrdé Y.",
+    },
+    // Od 9. otázky pokračuje verze pro 4. třídu
+    {
+      sentence: "Každý člověk se občas v něčem ___.",
+      options: ["mýlí", "milý"],
+      correct: "mýlí",
+      hint: "„Mýlit se“ (dělat chybu, omyl) je vyjmenované slovo po M → píšeme tvrdé Ý.",
     },
     {
       sentence: "V kuchyni stojí hluboká porcelánová ___ na polévku.",
@@ -470,6 +557,9 @@ function renderStones(container) {
       hint: "„Pověz mi“ = pověz mně (jedné osobě) → píšeme měkké I.",
     },
   ];
+
+  const questions =
+    state.mode === "easy" ? allQuestions.slice(0, 8) : allQuestions;
   let idx = 0;
 
   function draw() {
@@ -523,9 +613,9 @@ function renderStones(container) {
   draw();
 }
 
-/* === MINIHRA 2: DVĚ KOLA PO 5 TRUHLIČKÁCH + KOŠ NA CHYTÁKY === */
+/* === MINIHRA 2: TRUHLIČKY + KOŠ NA CHYTÁKY (3. TŘÍDA: 1 KOLO / 4. TŘÍDA: 2 KOLA) === */
 function renderChests(container) {
-  const rounds = [
+  const allRounds = [
     {
       title: "1. část: První pětice vyjmenovaných slov po M",
       chests: [
@@ -692,6 +782,14 @@ function renderChests(container) {
     },
   ];
 
+  // Pro 3. třídu vybereme jen 1. kolo a odebereme složitější slova (hmyzožravý, průsmyk, 2 chytáky)
+  if (state.mode === "easy") {
+    allRounds[0].words = allRounds[0].words.filter(
+      (w) => !["hmyzožravý", "průsmyk", "míza", "smích"].includes(w.text),
+    );
+  }
+
+  const rounds = state.mode === "easy" ? [allRounds[0]] : allRounds;
   rounds.forEach((r) => r.words.sort(() => Math.random() - 0.5));
 
   let roundIdx = 0;
@@ -762,8 +860,8 @@ function renderChests(container) {
   function drawFinished() {
     container.innerHTML = `
       <div class="mirror-sentence-box" style="margin-bottom: 0;">
-        <div class="step-counter">Hotovo: 2 / 2 pětice truhliček</div>
-        <div>Výborně! Roztřídil jsi všechny kartičky do obou pětic truhliček!</div>
+        <div class="step-counter">Hotovo: ${rounds.length} / ${rounds.length}</div>
+        <div>Výborně! Roztřídil jsi všechny kartičky do správných truhliček!</div>
       </div>
     `;
   }
@@ -878,28 +976,42 @@ function renderChests(container) {
   draw();
 }
 
-/* === MINIHRA 3: BLUDIŠTĚ PŘES LESNÍ MÝTINU (15 KROKŮ, PAVUČINA + KROK ZPĚT) === */
+/* === MINIHRA 3: BLUDIŠTĚ PŘES LESNÍ MÝTINU (3. TŘÍDA: 8 KROKŮ / 4. TŘÍDA: 15 KROKŮ) === */
 function renderMaze(container) {
-  const pathCoords = [
-    [0, 0], // 0: Start
-    [1, 0], // 1
-    [2, 0], // 2
-    [3, 0], // 3
-    [4, 0], // 4
-    [4, 1], // 5
-    [3, 1], // 6
-    [2, 1], // 7
-    [1, 1], // 8
-    [0, 1], // 9
-    [0, 2], // 10
-    [1, 2], // 11
-    [2, 2], // 12
-    [3, 2], // 13
-    [4, 2], // 14
-    [4, 3], // 15: Cíl 🏆
-  ];
+  const isEasy = state.mode === "easy";
 
-  const steps = [
+  const pathCoords = isEasy
+    ? [
+        [0, 0], // 0: Start
+        [1, 0], // 1
+        [2, 0], // 2
+        [2, 1], // 3
+        [1, 1], // 4
+        [1, 2], // 5
+        [2, 2], // 6
+        [3, 2], // 7
+        [3, 3], // 8: Cíl 🏆
+      ]
+    : [
+        [0, 0], // 0: Start
+        [1, 0], // 1
+        [2, 0], // 2
+        [3, 0], // 3
+        [4, 0], // 4
+        [4, 1], // 5
+        [3, 1], // 6
+        [2, 1], // 7
+        [1, 1], // 8
+        [0, 1], // 9
+        [0, 2], // 10
+        [1, 2], // 11
+        [2, 2], // 12
+        [3, 2], // 13
+        [4, 2], // 14
+        [4, 3], // 15: Cíl 🏆
+      ];
+
+  const allSteps = [
     {
       prompt: "1. Vyber pravopisně správnou větu:",
       good: {
@@ -978,18 +1090,7 @@ function renderMaze(container) {
       },
     },
     {
-      prompt: "8. Jsi v polovině cesty! Vyber správnou větu:",
-      good: {
-        label: "Z poraněné kůry smrku vytékala lepkavá míza.",
-        hint: "„míza“ není vyjmenované slovo po M → měkké Í.",
-      },
-      bad: {
-        label: "Na kmeni stromu se leskla pryskyřičná mýza.",
-        hint: "Chyba! Stromová „míza“ není vyjmenované slovo, píšeme měkké Í.",
-      },
-    },
-    {
-      prompt: "9. Která věta je bez pravopisné chyby?",
+      prompt: "8. Poslední krok k cíli! Vyber správnou větu:",
       good: {
         label: "Nezapomeň večer pečlivě zamykat zahradní branku.",
         hint: "„zamykat“ je vyjmenované slovo po M → tvrdé Y.",
@@ -997,6 +1098,18 @@ function renderMaze(container) {
       bad: {
         label: "Hajný začal těžkým klíčem zamikat dveře.",
         hint: "Chyba! „zamykat“ je vyjmenované slovo po M, píšeme tvrdé Y.",
+      },
+    },
+    // Od 9. kroku pokračuje verze pro 4. třídu
+    {
+      prompt: "9. Která věta je bez pravopisné chyby?",
+      good: {
+        label: "Z poraněné kůry smrku vytékala lepkavá míza.",
+        hint: "„míza“ není vyjmenované slovo po M → měkké Í.",
+      },
+      bad: {
+        label: "Na kmeni stromu se leskla pryskyřičná mýza.",
+        hint: "Chyba! Stromová „míza“ není vyjmenované slovo, píšeme měkké Í.",
       },
     },
     {
@@ -1067,14 +1180,15 @@ function renderMaze(container) {
     },
   ];
 
+  const steps = isEasy ? allSteps.slice(0, 8) : allSteps;
   let stepIdx = 0;
   let hasWeb = false;
   let swapOrder = false;
 
   function renderSvgMaze(currentStep, showWeb) {
-    const cols = 5;
+    const cols = isEasy ? 4 : 5;
     const rows = 4;
-    const cell = 58;
+    const cell = isEasy ? 66 : 58;
     const pad = 14;
     const w = cols * cell + pad * 2;
     const h = rows * cell + pad * 2;
@@ -1209,9 +1323,71 @@ function renderMaze(container) {
   draw();
 }
 
-/* === MINIHRA 4: ZÁPISNÍK LESNÍHO STRÁŽCE (3 HLÁŠENÍ, OZNAČ 4 CHYBY – BEZ PROZRAZENÍ) === */
+/* === MINIHRA 4: ZÁPISNÍK LESNÍHO STRÁŽCE (3. TŘÍDA: 2 HLÁŠENÍ PO 3 CHYBÁCH / 4. TŘÍDA: 3 HLÁŠENÍ PO 4 CHYBÁCH) === */
 function renderBook(container) {
-  const letters = [
+  const isEasy = state.mode === "easy";
+  const targetErrCount = isEasy ? 3 : 4;
+
+  const easyLetters = [
+    {
+      title: "1. hlášení: Ranní pochůzka kolem potoka",
+      hint: "Pozor na chyták! Slovo „maliny“ má měkké I správně. Najdi 3 chyby ve vyjmenovaných slovech po M.",
+      tokens: [
+        { t: "Dnes", err: false },
+        { t: "ráno", err: false },
+        { t: "jsem", err: false },
+        { t: "musel", err: false },
+        { t: "zamikat", err: true, fix: "zamykat" },
+        { t: "bránu", err: false },
+        { t: "u", err: false },
+        { t: "potoka.", err: false },
+        { t: "Nad", err: false },
+        { t: "vodou", err: false },
+        { t: "bzučel", err: false },
+        { t: "drobný", err: false },
+        { t: "hmiz.", err: true, fix: "hmyz." },
+        { t: "V", err: false },
+        { t: "trávě", err: false },
+        { t: "rostly", err: false },
+        { t: "sladké", err: false },
+        { t: "maliny", err: false },
+        { t: "a", err: false },
+        { t: "létalo", err: false },
+        { t: "bílé", err: false },
+        { t: "chmíří.", err: true, fix: "chmýří." },
+      ],
+    },
+    {
+      title: "2. hlášení: Vzkaz od mývala Míši",
+      hint: "Nenech se nachytat! Slova „milý“ a „miska“ jsou správně. Najdi 3 chyby v ostatních slovech od M.",
+      tokens: [
+        { t: "Milý", err: false },
+        { t: "kamaráde,", err: false },
+        { t: "před", err: false },
+        { t: "jídlem", err: false },
+        { t: "si", err: false },
+        { t: "umyj", err: false },
+        { t: "tlapky", err: false },
+        { t: "voňavým", err: false },
+        { t: "mídlem.", err: true, fix: "mýdlem." },
+        { t: "Na", err: false },
+        { t: "stole", err: false },
+        { t: "stojí", err: false },
+        { t: "velká", err: false },
+        { t: "miska", err: false },
+        { t: "a", err: false },
+        { t: "malá", err: false },
+        { t: "miška.", err: true, fix: "myška." },
+        { t: "Zdraví", err: false },
+        { t: "tě", err: false },
+        { t: "tvůj", err: false },
+        { t: "míval", err: true, fix: "mýval" },
+        { t: "Míša.", err: false },
+      ],
+    },
+  ];
+
+  const standardLetters = [
     {
       title: "1. hlášení: Zápis z ranní pochůzky kolem potoka",
       hint: "Pozor na chytáky! Slova „mírný“ a „vítr“ jsou napsaná správně. Hledej 4 chyby přímo ve vyjmenovaných slovech po M.",
@@ -1309,6 +1485,8 @@ function renderBook(container) {
     },
   ];
 
+  const letters = isEasy ? easyLetters : standardLetters;
+
   let letterIdx = 0;
   let selected = new Set();
   let evaluated = false;
@@ -1320,9 +1498,9 @@ function renderBook(container) {
     if (selected.has(idx)) {
       selected.delete(idx);
     } else {
-      if (selected.size >= 4) {
+      if (selected.size >= targetErrCount) {
         showFeedback(
-          "Už máš označená 4 slova! Pokud chceš vybrat jiné, nejprve jedno z nich odklikni.",
+          `Už máš označených ${targetErrCount} slov! Pokud chceš vybrat jiné, nejprve jedno z nich odklikni.`,
           false,
         );
         return;
@@ -1334,9 +1512,9 @@ function renderBook(container) {
 
   function submitLetter() {
     if (evaluated) return;
-    if (selected.size < 4) {
+    if (selected.size < targetErrCount) {
       showFeedback(
-        `Označil jsi zatím jen ${selected.size} ze 4 slov. Najdi všechna 4 chybná slova!`,
+        `Označil jsi zatím jen ${selected.size} ze ${targetErrCount} slov. Najdi všechna chybná slova!`,
         false,
       );
       return;
@@ -1348,13 +1526,13 @@ function renderBook(container) {
       if (cur.tokens[idx].err) correctCount++;
     });
 
-    if (correctCount === 4) {
+    if (correctCount === targetErrCount) {
       evaluated = true;
       playSuccess();
       draw();
       if (letterIdx < letters.length - 1) {
         showFeedback(
-          "Výborně! Našel a opravil jsi všechny 4 chyby v zápisníku!",
+          `Výborně! Našel a opravil jsi všechny ${targetErrCount} chyby v zápisníku!`,
           true,
         );
       } else {
@@ -1363,13 +1541,13 @@ function renderBook(container) {
     } else {
       recordMistake(
         "4. Zápisník strážce",
-        `v textu „${cur.title}“ se nepodařilo napoprvé označit všechny 4 chyby`,
+        `v textu „${cur.title}“ se nepodařilo napoprvé označit všechny ${targetErrCount} chyby`,
       );
       playError();
       evaluated = true;
       draw();
       showFeedback(
-        `Správně jsi našel ${correctCount} ze 4 chyb (červeně jsou označené omyly). Zkus si zápis opravit znovu!`,
+        `Správně jsi našel ${correctCount} ze ${targetErrCount} chyb (červeně jsou označené omyly). Zkus si zápis opravit znovu!`,
         false,
       );
     }
@@ -1397,7 +1575,7 @@ function renderBook(container) {
     const allCorrect =
       evaluated &&
       [...selected].every((idx) => cur.tokens[idx].err) &&
-      selected.size === 4;
+      selected.size === targetErrCount;
 
     const wordsHtml = cur.tokens
       .map((tok, idx) => {
@@ -1424,7 +1602,7 @@ function renderBook(container) {
     if (!evaluated) {
       actionBtnHtml = `
         <button class="btn-primary" onclick="window._bookSubmit()">
-          ✉️ Odeslat a zkontrolovat zápis (${selected.size}/4)
+          ✉️ Odeslat a zkontrolovat zápis (${selected.size}/${targetErrCount})
         </button>
       `;
     } else if (allCorrect && letterIdx < letters.length - 1) {
@@ -1443,7 +1621,7 @@ function renderBook(container) {
 
     container.innerHTML = `
       <div style="text-align: center; margin-bottom: 10px;">
-        <span class="step-counter">Zápis ${letterIdx + 1} z ${letters.length}: ${cur.title} • Označeno: ${selected.size} / 4 slov</span>
+        <span class="step-counter">Zápis ${letterIdx + 1} z ${letters.length}: ${cur.title} • Označeno: ${selected.size} / ${targetErrCount} slov</span>
       </div>
 
       <div class="book-page">
@@ -1463,9 +1641,9 @@ function renderBook(container) {
   draw();
 }
 
-/* === MINIHRA 5: LESNÍ HÁDANKY U STARÉHO PAŘEZU (15 HÁDANEK, NÁPOVĚDA NEPROZRAZUJE) === */
+/* === MINIHRA 5: LESNÍ HÁDANKY U STARÉHO PAŘEZU (3. TŘÍDA: 8 HÁDANEK / 4. TŘÍDA: 15 HÁDANEK) === */
 function renderScale(container) {
-  const riddles = [
+  const allRiddles = [
     {
       question:
         "1. hádanka: Jak se říká jemnému, lehounkému peříčku nebo bílým chomáčkům pampelišky?",
@@ -1537,30 +1715,7 @@ function renderScale(container) {
     },
     {
       question:
-        "4. hádanka: Jak řekneme, když se někdo náhodou a nečekaně objeví na nějakém místě?",
-      clue: "Je to dlouhé vyjmenované slovo po M začínající předponou na- (na-cho-...).",
-      options: [
-        {
-          text: "nachomýtnout se",
-          ok: true,
-          explain:
-            "Přesně tak! „nachomýtnout se“ je vyjmenované slovo po M → píšeme tvrdé Ý.",
-        },
-        {
-          text: "nachomítnout se",
-          ok: false,
-          hint: "Pozor! Tohle dlouhé slovo patří mezi vyjmenovaná slova po M → oprav i/y.",
-        },
-        {
-          text: "namydlit se",
-          ok: false,
-          hint: "„namydlit se“ znamená potřít se mýdlem, ne náhodou se někde objevit.",
-        },
-      ],
-    },
-    {
-      question:
-        "5. hádanka: Jak jedním slovem nazveme nebezpečné uklouznutí kol auta nebo saní na ledu?",
+        "4. hádanka: Jak jedním slovem nazveme nebezpečné uklouznutí kol auta nebo saní na ledu?",
       clue: "Hledané slovo má 4 písmena, začíná na SM- a je příbuzné ke slovu „smyčka“.",
       options: [
         {
@@ -1583,7 +1738,7 @@ function renderScale(container) {
     },
     {
       question:
-        "6. hádanka: Jak se jmenuje drobný lesní hlodavec s dlouhým ocáskem, který stojí hned na začátku řady vyjmenovaných slov po M?",
+        "5. hádanka: Jak se jmenuje drobný lesní hlodavec s dlouhým ocáskem, který stojí hned na začátku řady vyjmenovaných slov po M?",
       clue: "První vyjmenované slovo po M – má 3 písmena.",
       options: [
         {
@@ -1606,7 +1761,7 @@ function renderScale(container) {
     },
     {
       question:
-        "7. hádanka: Co používáme spolu s vodou k mytí rukou, aby se vytvořily voňavé bublinky?",
+        "6. hádanka: Co používáme spolu s vodou k mytí rukou, aby se vytvořily voňavé bublinky?",
       clue: "Hledané slovo je příbuzné ke slovu „mydlinky“ a začíná na MÝ-.",
       options: [
         {
@@ -1629,7 +1784,7 @@ function renderScale(container) {
     },
     {
       question:
-        "8. hádanka: Jaké sloveso vyjadřuje činnost, kdy otáčíme klíčem v zámku, aby nikdo nemohl vstoupit?",
+        "7. hádanka: Jaké sloveso vyjadřuje činnost, kdy otáčíme klíčem v zámku, aby nikdo nemohl vstoupit?",
       clue: "Opak slova „odemykat“ – začíná na ZA- a má v sobě tvrdé Y.",
       options: [
         {
@@ -1652,7 +1807,7 @@ function renderScale(container) {
     },
     {
       question:
-        "9. hádanka: Jak souhrnně nazýváme všechny brouky, včely, motýly a komáry?",
+        "8. hádanka: Jak souhrnně nazýváme všechny brouky, včely, motýly a komáry?",
       clue: "Hledané slovo má 4 písmena, začíná na HM- a označuje drobné šestinohé živočichy.",
       options: [
         {
@@ -1670,6 +1825,30 @@ function renderScale(container) {
           text: "myš",
           ok: false,
           hint: "„myš“ je savec se srstí, ne brouk ani motýl.",
+        },
+      ],
+    },
+    // Od 9. hádanky pokračuje verze pro 4. třídu
+    {
+      question:
+        "9. hádanka: Jak řekneme, když se někdo náhodou a nečekaně objeví na nějakém místě?",
+      clue: "Je to dlouhé vyjmenované slovo po M začínající předponou na- (na-cho-...).",
+      options: [
+        {
+          text: "nachomýtnout se",
+          ok: true,
+          explain:
+            "Přesně tak! „nachomýtnout se“ je vyjmenované slovo po M → píšeme tvrdé Ý.",
+        },
+        {
+          text: "nachomítnout se",
+          ok: false,
+          hint: "Pozor! Tohle dlouhé slovo patří mezi vyjmenovaná slova po M → oprav i/y.",
+        },
+        {
+          text: "namydlit se",
+          ok: false,
+          hint: "„namydlit se“ znamená potřít se mýdlem, ne náhodou se někde objevit.",
         },
       ],
     },
@@ -1813,6 +1992,7 @@ function renderScale(container) {
     },
   ];
 
+  const riddles = state.mode === "easy" ? allRiddles.slice(0, 8) : allRiddles;
   riddles.forEach((r) => r.options.sort(() => Math.random() - 0.5));
 
   let idx = 0;
@@ -2028,18 +2208,38 @@ document
 /* === VÍTĚZSTVÍ A ODESLÁNÍ VÝSLEDKŮ === */
 function sendResultsToGoogleSheet() {
   if (!GOOGLE_SHEET_URL) return;
+
+  const elapsedSec = Math.max(
+    1,
+    Math.round((Date.now() - (state.startTime || Date.now())) / 1000),
+  );
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = String(elapsedSec % 60).padStart(2, "0");
+  const timeFormatted = `${mins}:${secs}`;
+
+  const usedStations = Object.entries(state.hintsByStation)
+    .filter(([, cnt]) => cnt > 0)
+    .map(([st, cnt]) => `${st}. st. (${cnt}×)`)
+    .join(", ");
+  const hintsSummary =
+    state.hintsUsed > 0 ? `${state.hintsUsed}× (${usedStations})` : "0×";
+
   fetch(GOOGLE_SHEET_URL, {
     method: "POST",
     mode: "no-cors",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
-      event: "finish_game",
-      date: new Date().toISOString(),
+      code: state.classCode || "Volná hra",
       name: state.playerName,
-      classCode: state.classCode || "Volná hra",
-      mode: state.mode,
-      mistakesCount: state.mistakes,
-      mistakes: state.mistakeDetails.join(" | "),
+      timeFormatted: timeFormatted,
+      totalMistakes: state.mistakes,
+      mistakesByStation: state.mistakesByStation,
+      mistakeDetails: state.mistakeDetails.join(" | ") || "Bez chyb",
+      hintsSummary: hintsSummary,
+      modeLabel:
+        state.mode === "easy"
+          ? "Úniková hra (3. třída)"
+          : "Úniková hra (4. třída)",
     }),
   }).catch(() => {});
 }
@@ -2065,6 +2265,14 @@ function toggleGuideHint() {
   const bubble = document.getElementById("guide-bubble");
   const hintEl = document.getElementById("guide-hint");
   if (!bubble) return;
+
+  const isOpening = bubble.classList.contains("hidden");
+  if (isOpening && state.currentStation >= 1 && state.currentStation <= 5) {
+    state.hintsUsed++;
+    state.hintsByStation[state.currentStation] =
+      (state.hintsByStation[state.currentStation] || 0) + 1;
+  }
+
   if (hintEl && state && state.currentHint) {
     hintEl.textContent = state.currentHint;
   }
@@ -2084,6 +2292,7 @@ document.addEventListener("click", (e) => {
 
 /* === OBNOVENÍ PŘÍSTUPU PŘI OBNOVENÍ STRÁNKY === */
 window.addEventListener("DOMContentLoaded", () => {
+  loadGlobalPlayCounter();
   const saved = sessionStorage.getItem("mytina_auth");
   if (saved) {
     try {

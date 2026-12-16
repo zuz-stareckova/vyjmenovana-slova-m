@@ -107,10 +107,22 @@
           class="intro-avatar"
         />
         <div class="intro-badge">✨ Vyjmenovaná slova po M ✨</div>
+        <div
+          id="global-play-counter"
+          class="intro-badge"
+          style="
+            background: #fef3c7;
+            color: #78350f;
+            border-color: #f59e0b;
+            margin-top: 6px;
+          "
+        >
+          🎮 Celkem odehráno: načítám...
+        </div>
         <h1>Vstup do kouzelného lesa</h1>
         <p class="intro-story">
-          Zadej své jméno a přístupový kód od paní učitelky. Na jeden kód si
-          pak můžeš vybrat libovolnou hru nebo trenažér!
+          Zadej své jméno a přístupový kód od paní učitelky. Na jeden kód si pak
+          můžeš vybrat libovolnou hru nebo trenažér!
         </p>
 
         <div class="intro-form">
@@ -154,6 +166,18 @@
           <div class="intro-badge" id="hub-user-badge">
             Vítej, Strážče mýtiny!
           </div>
+          <div
+            id="hub-play-counter"
+            class="intro-badge"
+            style="
+              background: #fef3c7;
+              color: #78350f;
+              border-color: #f59e0b;
+              margin-left: 6px;
+            "
+          >
+            🎮 Odehráno celkem: ...
+          </div>
           <h2>Vyber si úroveň nebo trenažér</h2>
           <p class="intro-story" style="margin-bottom: 14px">
             Zlomyslný <strong>skřítek Popleta</strong> zamotal písmenka
@@ -180,25 +204,25 @@
             </button>
           </div>
 
-          <!-- PŘIPRAVENO: LEHČÍ VERZE -->
-          <div class="hub-option-card coming-soon">
-            <div class="mode-tag mode-tag-soft">🌱 Lehčí verze • Začátečníci</div>
+          <!-- AKTIVNÍ: LEHČÍ VERZE (3. TŘÍDA) -->
+          <div class="hub-option-card active-mode">
+            <div class="mode-tag mode-tag-soft">🌱 Lehčí verze • 3. třída</div>
             <h3>Snadná cesta mýtinou</h3>
             <p>
               Kratší úkoly se základními vyjmenovanými slovy po M a větší
               podporou mývala Míši.
             </p>
             <button
-              class="btn-wood"
+              class="btn-primary"
               style="width: 100%; margin-top: auto"
-              disabled
+              onclick="launchEscapeGame('easy')"
             >
-              Připravujeme 🛠️
+              Spustit lehčí verzi 🌱
             </button>
           </div>
 
-          <!-- PŘIPRAVENO: TRENAŽÉR -->
-          <div class="hub-option-card coming-soon">
+          <!-- AKTIVNÍ: TRENAŽÉR -->
+          <div class="hub-option-card active-mode">
             <div class="mode-tag mode-tag-trainer">🎯 Trenažér • Minihry</div>
             <h3>Lesní trenažér stanovišť</h3>
             <p>
@@ -206,22 +230,37 @@
               finální brány.
             </p>
             <button
-              class="btn-wood"
+              class="btn-primary"
               style="width: 100%; margin-top: auto"
-              disabled
+              onclick="window.location.href = 'trenazer.html'"
             >
-              Připravujeme 🛠️
+              Otevřít trenažér 🎯
             </button>
           </div>
         </div>
 
-        <div style="margin-top: 16px">
+        <div
+          style="
+            margin-top: 16px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+          "
+        >
           <button
             class="btn-wood btn-small"
             onclick="logoutToLogin()"
             title="Změnit jméno nebo zadat jiný kód"
           >
             🔄 Změnit hráče / kód
+          </button>
+          <button
+            class="btn-wood btn-small"
+            onclick="window.location.href = 'vysledky.html'"
+            title="Zobrazit přehled výsledků pro tento kód"
+          >
+            📊 Výsledky třídy
           </button>
         </div>
       </div>
@@ -358,9 +397,7 @@
             />
             <span class="pin-fallback">🚪</span>
           </div>
-          <span class="pin-label" id="chest-label"
-            >🔒 Brána mýtiny (0/5)</span
-          >
+          <span class="pin-label" id="chest-label">🔒 Brána mýtiny (0/5)</span>
         </button>
       </div>
     </section>
@@ -413,8 +450,8 @@
         <div id="diploma-name" class="diploma-player">Jméno</div>
         <p class="diploma-text">
           Úspěšně jsi přelstil skřítka Popletu, opravil všechna vyjmenovaná
-          slova po <strong>M</strong> a pomohl mývalu Míšovi zachránit
-          kouzelnou lesní mýtinu.
+          slova po <strong>M</strong> a pomohl mývalu Míšovi zachránit kouzelnou
+          lesní mýtinu.
         </p>
         <div id="diploma-stats" class="diploma-stats"></div>
         <div
