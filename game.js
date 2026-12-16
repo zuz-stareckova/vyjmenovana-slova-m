@@ -29,6 +29,7 @@ const state = {
   mistakeDetails: [],
   hintsUsed: 0,
   hintsByStation: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  resultsSent: false,
 };
 
 function updatePlayCounterUI(count) {
@@ -243,6 +244,7 @@ function resetGameProgress() {
   state.mistakesByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   state.hintsUsed = 0;
   state.hintsByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  state.resultsSent = false;
 
   for (let i = 1; i <= 5; i++) {
     const pin = document.getElementById(`pin-${i}`);
@@ -596,10 +598,7 @@ function renderStones(container) {
             completeStation(1);
           }
         } else {
-          recordMistake(
-            "1. Mýtná brána",
-            `ve větě „${q.sentence}“ patří slovo „${q.correct}“`,
-          );
+          recordMistake("1. Mýtná brána", q.correct);
           playError();
           showFeedback(
             "Tahle branka zůstala zavřená! Zkus druhou branku (nebo klikni na mývala Míšu vpravo dole).",
@@ -782,7 +781,6 @@ function renderChests(container) {
     },
   ];
 
-  // Pro 3. třídu vybereme jen 1. kolo a odebereme složitější slova (hmyzožravý, průsmyk, 2 chytáky)
   if (state.mode === "easy") {
     allRounds[0].words = allRounds[0].words.filter(
       (w) => !["hmyzožravý", "průsmyk", "míza", "smích"].includes(w.text),
@@ -838,10 +836,7 @@ function renderChests(container) {
         draw();
       }
     } else {
-      recordMistake(
-        "2. Mývalova komůrka",
-        `slovo „${word.text}“ nepatří do zvolené truhličky`,
-      );
+      recordMistake("2. Mývalova komůrka", word.text);
       playError();
       if (word.target === "TRAP") {
         showFeedback(
@@ -982,33 +977,33 @@ function renderMaze(container) {
 
   const pathCoords = isEasy
     ? [
-        [0, 0], // 0: Start
-        [1, 0], // 1
-        [2, 0], // 2
-        [2, 1], // 3
-        [1, 1], // 4
-        [1, 2], // 5
-        [2, 2], // 6
-        [3, 2], // 7
-        [3, 3], // 8: Cíl 🏆
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [1, 1],
+        [1, 2],
+        [2, 2],
+        [3, 2],
+        [3, 3],
       ]
     : [
-        [0, 0], // 0: Start
-        [1, 0], // 1
-        [2, 0], // 2
-        [3, 0], // 3
-        [4, 0], // 4
-        [4, 1], // 5
-        [3, 1], // 6
-        [2, 1], // 7
-        [1, 1], // 8
-        [0, 1], // 9
-        [0, 2], // 10
-        [1, 2], // 11
-        [2, 2], // 12
-        [3, 2], // 13
-        [4, 2], // 14
-        [4, 3], // 15: Cíl 🏆
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [4, 1],
+        [3, 1],
+        [2, 1],
+        [1, 1],
+        [0, 1],
+        [0, 2],
+        [1, 2],
+        [2, 2],
+        [3, 2],
+        [4, 2],
+        [4, 3],
       ];
 
   const allSteps = [
@@ -1285,7 +1280,7 @@ function renderMaze(container) {
         draw();
       }
     } else {
-      recordMistake("3. Stezka přes mýtinu", s.bad.hint);
+      recordMistake("3. Stezka přes mýtinu", s.bad.label);
       playError();
       hasWeb = true;
       if (stepIdx > 0) {
@@ -1539,10 +1534,12 @@ function renderBook(container) {
         completeStation(4);
       }
     } else {
-      recordMistake(
-        "4. Zápisník strážce",
-        `v textu „${cur.title}“ se nepodařilo napoprvé označit všechny ${targetErrCount} chyby`,
-      );
+      const wrongPicks = [...selected]
+        .filter((idx) => !cur.tokens[idx].err)
+        .map((idx) => cur.tokens[idx].t.replace(/[.,!?]/g, ""))
+        .join(", ");
+
+      recordMistake("4. Zápisník strážce", wrongPicks || cur.title);
       playError();
       evaluated = true;
       draw();
@@ -2099,7 +2096,7 @@ function renderScale(container) {
       }
     } else {
       tiltAngle = 11;
-      recordMistake("5. Hádanky u pařezu", opt.hint);
+      recordMistake("5. Hádanky u pařezu", opt.text);
       playError();
       draw();
       showFeedback(opt.hint, false);
@@ -2190,7 +2187,6 @@ function closeChestModal() {
 function checkChestCode() {
   const val = document.getElementById("final-code-input").value.trim();
   if (val === FINAL_CODE) {
-    sendResultsToGoogleSheet();
     closeChestModal();
     showVictory();
   } else {
@@ -2209,7 +2205,8 @@ document
 
 /* === VÍTĚZSTVÍ A ODESLÁNÍ VÝSLEDKŮ === */
 function sendResultsToGoogleSheet() {
-  if (!GOOGLE_SHEET_URL) return;
+  if (!GOOGLE_SHEET_URL || state.resultsSent) return;
+  state.resultsSent = true;
 
   const elapsedSec = Math.max(
     1,
@@ -2217,7 +2214,7 @@ function sendResultsToGoogleSheet() {
   );
   const mins = Math.floor(elapsedSec / 60);
   const secs = String(elapsedSec % 60).padStart(2, "0");
-  const timeFormatted = `${mins}:${secs}`;
+  const timeFormatted = `'${mins}:${secs}`;
 
   const usedStations = Object.entries(state.hintsByStation)
     .filter(([, cnt]) => cnt > 0)

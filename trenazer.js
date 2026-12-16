@@ -17,6 +17,8 @@ const trainerState = {
   bestStreak: 0,
   answered: false,
   soundOn: false,
+  mistakeDetails: [],
+  resultsSent: false,
 };
 
 /* === ZVUKY === */
@@ -54,6 +56,22 @@ function toggleSound() {
   trainerState.soundOn = !trainerState.soundOn;
   const btn = document.getElementById("btn-sound");
   if (btn) btn.textContent = trainerState.soundOn ? "🔊" : "🔇";
+}
+
+function recordTrainerMistake(task) {
+  let label = "";
+  if (task.type === "gates" || task.type === "riddles") {
+    label = task.correct;
+  } else if (task.type === "chests") {
+    label = task.word;
+  } else if (task.type === "sentences") {
+    label = task.bad;
+  } else if (task.type === "spotting") {
+    label = task.fix.replace(/[.,!?]/g, "");
+  }
+  if (label && !trainerState.mistakeDetails.includes(label)) {
+    trainerState.mistakeDetails.push(label);
+  }
 }
 
 /* === BANKA ÚLOH PRO TRENAŽÉR === */
@@ -605,6 +623,8 @@ function startDiscipline(discipline) {
   trainerState.streak = 0;
   trainerState.bestStreak = 0;
   trainerState.answered = false;
+  trainerState.mistakeDetails = [];
+  trainerState.resultsSent = false;
 
   const meta = DISCIPLINE_META[discipline] || DISCIPLINE_META.gates;
 
@@ -773,6 +793,7 @@ function finishTaskStep(isOk, explanation) {
     fb.className = "feedback-box ok";
   } else {
     trainerState.streak = 0;
+    recordTrainerMistake(trainerState.tasks[trainerState.idx]);
     playError();
     fb.textContent = `❌ Tentokrát to nevyšlo. ${explanation}`;
     fb.className = "feedback-box err";
@@ -898,35 +919,44 @@ function showTrainerSummary() {
       const chk = pin.querySelector(".pin-check");
       if (chk) chk.classList.remove("hidden");
     }
-    if (GOOGLE_SHEET_URL) {
-      const mistakesCount = total - trainerState.correct;
-      const stationNumMap = {
-        gates: 1,
-        chests: 2,
-        sentences: 3,
-        spotting: 4,
-        riddles: 5,
-      };
-      const stNum = stationNumMap[trainerState.discipline];
-      const mBySt = stNum ? { [stNum]: mistakesCount } : {};
-      const lvlLabel = trainerState.level === "easy" ? "3. třída" : "4. třída";
+  }
 
-      fetch(GOOGLE_SHEET_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          code: trainerState.classCode || "Volná hra",
-          name: trainerState.playerName,
-          timeFormatted: "Trenažér",
-          totalMistakes: mistakesCount,
-          mistakesByStation: mBySt,
-          mistakeDetails: `${DISCIPLINE_META[trainerState.discipline]?.title || "Trenažér"} – skóre ${trainerState.correct}/${total}`,
-          hintsSummary: "0×",
-          modeLabel: `Trenažér (${lvlLabel})`,
-        }),
-      }).catch(() => {});
-    }
+  // Odešleme výsledek do Google Tabulky (včetně mixu i pokusů pod 60 %, s pojistkou proti dvojímu odeslání)
+  if (GOOGLE_SHEET_URL && !trainerState.resultsSent) {
+    trainerState.resultsSent = true;
+    const mistakesCount = total - trainerState.correct;
+    const stationNumMap = {
+      gates: 1,
+      chests: 2,
+      sentences: 3,
+      spotting: 4,
+      riddles: 5,
+    };
+    const stNum = stationNumMap[trainerState.discipline];
+    const mBySt = stNum ? { [stNum]: mistakesCount } : {};
+    const lvlLabel = trainerState.level === "easy" ? "3. třída" : "4. třída";
+    const discTitle =
+      DISCIPLINE_META[trainerState.discipline]?.title || "Trenažér";
+    const mistakesText =
+      trainerState.mistakeDetails.length > 0
+        ? ` | chyby: ${trainerState.mistakeDetails.join(", ")}`
+        : "";
+
+    fetch(GOOGLE_SHEET_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        code: trainerState.classCode || "Volná hra",
+        name: trainerState.playerName,
+        timeFormatted: "Trenažér",
+        totalMistakes: mistakesCount,
+        mistakesByStation: mBySt,
+        mistakeDetails: `${discTitle} (${trainerState.correct}/${total})${mistakesText}`,
+        hintsSummary: "0×",
+        modeLabel: `Trenažér (${lvlLabel})`,
+      }),
+    }).catch(() => {});
   }
 
   const totalStars = updateStarsBar();

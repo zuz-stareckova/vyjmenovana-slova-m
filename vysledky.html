@@ -21,16 +21,16 @@
       .results-wrap {
         position: relative;
         z-index: 5;
-        max-width: 1180px;
-        margin: 30px auto 60px;
-        padding: 0 16px;
+        max-width: 1460px;
+        margin: 20px auto 40px;
+        padding: 0 12px;
       }
 
       .results-card {
         background: rgba(250, 253, 248, 0.97);
         border: 3px solid #52b788;
         border-radius: 24px;
-        padding: 24px 26px;
+        padding: 20px 22px;
         box-shadow: 0 16px 38px rgba(0, 0, 0, 0.4);
       }
 
@@ -40,9 +40,9 @@
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 14px;
-        padding-bottom: 16px;
+        padding-bottom: 14px;
         border-bottom: 2px dashed #95d5b2;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
       }
 
       .results-title-box {
@@ -56,23 +56,23 @@
         gap: 10px;
         flex-wrap: wrap;
         align-items: center;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
       }
 
       .search-bar-row input,
       .search-bar-row select {
-        padding: 10px 14px;
+        padding: 9px 13px;
         border-radius: 12px;
         border: 2px solid #52b788;
         font-family: "Nunito", sans-serif;
-        font-size: 1rem;
+        font-size: 0.96rem;
         font-weight: 700;
         background: #ffffff;
         color: #1b4332;
       }
 
       .search-bar-row input {
-        min-width: 230px;
+        min-width: 220px;
         text-transform: uppercase;
       }
 
@@ -80,17 +80,17 @@
         display: flex;
         gap: 10px;
         flex-wrap: wrap;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
       }
 
       .sum-pill {
         background: #d8f3dc;
         border: 2px solid #52b788;
         color: #1b4332;
-        padding: 6px 14px;
+        padding: 5px 13px;
         border-radius: 999px;
         font-weight: 800;
-        font-size: 0.92rem;
+        font-size: 0.9rem;
       }
 
       .sum-pill.gold {
@@ -99,9 +99,11 @@
         color: #78350f;
       }
 
+      /* Ohraničená výška: posuvníky jsou vždy ihned pod oknem tabulky */
       .table-scroll {
         width: 100%;
-        overflow-x: auto;
+        max-height: 68vh;
+        overflow: auto;
         border-radius: 16px;
         border: 2px solid #95d5b2;
         background: #ffffff;
@@ -110,21 +112,26 @@
       table.results-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.93rem;
+        font-size: 0.85rem;
         text-align: left;
       }
 
-      table.results-table th {
+      /* Pevné záhlaví při posouvání dolů */
+      table.results-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
         background: #2d6a4f;
         color: #ffffff;
         font-family: "Rubik", sans-serif;
         font-weight: 700;
-        padding: 11px 10px;
+        padding: 9px 7px;
         white-space: nowrap;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
       }
 
       table.results-table td {
-        padding: 10px;
+        padding: 8px 7px;
         border-bottom: 1px solid #e5e7eb;
         vertical-align: top;
       }
@@ -137,11 +144,16 @@
         background: #fef9c3;
       }
 
+      .col-num {
+        text-align: center;
+        width: 28px;
+      }
+
       .badge-mode {
         display: inline-block;
-        padding: 3px 9px;
+        padding: 2px 8px;
         border-radius: 999px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 800;
         background: #e0f2fe;
         color: #075985;
@@ -161,23 +173,31 @@
       .err-zero {
         color: #15803d;
         font-weight: 900;
+        text-align: center;
       }
 
       .err-some {
         color: #b91c1c;
         font-weight: 800;
+        text-align: center;
       }
 
       .details-cell {
-        max-width: 280px;
-        font-size: 0.85rem;
+        min-width: 180px;
+        max-width: 340px;
+        font-size: 0.82rem;
         color: #374151;
-        line-height: 1.35;
+        line-height: 1.32;
+        word-break: break-word;
       }
 
       @media print {
         .no-print {
           display: none !important;
+        }
+        .table-scroll {
+          max-height: none;
+          overflow: visible;
         }
         .results-card {
           box-shadow: none;
@@ -201,13 +221,13 @@
               src="images/myval-pruvodce.jpg"
               alt="Mýval Míša"
               class="intro-avatar"
-              style="width: 64px; height: 64px; margin: 0"
+              style="width: 58px; height: 58px; margin: 0"
             />
             <div>
               <div class="intro-badge" style="margin-bottom: 4px">
                 📊 Přehled pro paní učitelku
               </div>
-              <h1 style="font-size: 1.55rem; margin: 0">
+              <h1 style="font-size: 1.45rem; margin: 0">
                 Výsledky žáků – Vyjmenovaná slova po M
               </h1>
             </div>
@@ -269,12 +289,12 @@
                 <th>Jméno žáka</th>
                 <th>Režim</th>
                 <th>Čas</th>
-                <th>Chyby</th>
-                <th title="1. Mýtná brána">1.</th>
-                <th title="2. Mývalova komůrka">2.</th>
-                <th title="3. Stezka přes mýtinu">3.</th>
-                <th title="4. Zápisník strážce">4.</th>
-                <th title="5. Hádanky u pařezu">5.</th>
+                <th class="col-num">Chyby</th>
+                <th class="col-num" title="1. Mýtná brána">1.</th>
+                <th class="col-num" title="2. Mývalova komůrka">2.</th>
+                <th class="col-num" title="3. Stezka přes mýtinu">3.</th>
+                <th class="col-num" title="4. Zápisník strážce">4.</th>
+                <th class="col-num" title="5. Hádanky u pařezu">5.</th>
                 <th>Nápověda</th>
                 <th>Detail chyb / skóre</th>
               </tr>
@@ -296,7 +316,6 @@
     </main>
 
     <script>
-      // ⬅ VLOŽ STEJNOU URL SVÉHO GOOGLE APPS SCRIPTU JAKO V GAME.JS:
       const GOOGLE_SHEET_URL =
         "https://script.google.com/macros/s/AKfycbymx1b0yaEdAukU0NKjmk-a_uMy_J4spWH-V4Zoem8JIrvQ3FwqvTj93kiM8mH3TU-BNg/exec";
 
@@ -307,6 +326,28 @@
         el.textContent = text;
         el.className = "feedback-box " + (isErr ? "err" : "ok");
         el.classList.remove("hidden");
+      }
+
+      /* Oprava času, pokud ho Google Tabulka uložila jako datum roku 1899 */
+      function formatDuration(val) {
+        if (!val) return "-";
+        let str = String(val).trim();
+        if (str.startsWith("'")) str = str.slice(1);
+
+        if (str.includes("1899") || str.includes("T")) {
+          const d = new Date(str);
+          if (!isNaN(d.getTime())) {
+            const mins = d.getHours();
+            const secs = String(d.getMinutes()).padStart(2, "0");
+            return `${mins}:${secs}`;
+          }
+        }
+        return str;
+      }
+
+      /* Zkrácení popisku režimu, aby tabulka nebyla zbytečně široká */
+      function formatModeLabel(modeStr) {
+        return modeStr.replace("Úniková hra (", "").replace(")", "");
       }
 
       async function fetchFromScript(queryParams) {
@@ -395,19 +436,22 @@
             if (modeStr.includes("3. třída")) modeCls += " easy";
             if (modeStr.includes("Trenažér")) modeCls += " trainer";
 
+            const cleanTime = formatDuration(r.time);
+            const shortMode = formatModeLabel(modeStr);
+
             return `
               <tr>
                 <td style="white-space:nowrap;">${escapeHtml(r.date || "")}</td>
                 <td><strong>${escapeHtml(r.code || "")}</strong></td>
                 <td><strong>${escapeHtml(r.name || "")}</strong></td>
-                <td><span class="${modeCls}">${escapeHtml(modeStr)}</span></td>
-                <td style="white-space:nowrap;">${escapeHtml(r.time || "-")}</td>
+                <td><span class="${modeCls}" title="${escapeHtml(modeStr)}">${escapeHtml(shortMode)}</span></td>
+                <td style="white-space:nowrap;">${escapeHtml(cleanTime)}</td>
                 <td class="${errNum === 0 ? "err-zero" : "err-some"}">${errNum}</td>
-                <td>${r.m1 ?? 0}</td>
-                <td>${r.m2 ?? 0}</td>
-                <td>${r.m3 ?? 0}</td>
-                <td>${r.m4 ?? 0}</td>
-                <td>${r.m5 ?? 0}</td>
+                <td class="col-num">${r.m1 ?? 0}</td>
+                <td class="col-num">${r.m2 ?? 0}</td>
+                <td class="col-num">${r.m3 ?? 0}</td>
+                <td class="col-num">${r.m4 ?? 0}</td>
+                <td class="col-num">${r.m5 ?? 0}</td>
                 <td style="white-space:nowrap;">${escapeHtml(r.hints || "0×")}</td>
                 <td class="details-cell">${escapeHtml(r.details || "Bez chyb")}</td>
               </tr>
@@ -424,7 +468,6 @@
           .replace(/"/g, "&quot;");
       }
 
-      // Automatické předvyplnění kódu, pokud je uložený z přihlášení nebo v URL (?code=...)
       window.addEventListener("DOMContentLoaded", () => {
         const params = new URLSearchParams(window.location.search);
         const urlCode = params.get("code");
