@@ -1307,7 +1307,8 @@ h3 {
 }
 
 /* === ODSTRANĚNÍ SCROLLOVACÍ LIŠTY VE STANOVIŠTÍCH === */
-html, body {
+html,
+body {
   height: 100vh;
   overflow: hidden; /* Zakáže hlavní posuvník stránky */
 }
@@ -1360,4 +1361,124 @@ html, body {
 .task-sentence {
   font-size: clamp(1rem, 1.6vw, 1.2rem);
   margin: 4px 0;
+}
+
+/* === TLAČÍTKA PRO VÝBĚR SAD V TRENAŽÉRU PO M === */
+#set-selector {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  margin-bottom: 6px;
+}
+
+.set-btn {
+  font-family: "Nunito", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1b4332;
+  background: #d8f3dc;
+  border: 2px solid #2d6a4f;
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+  box-shadow: 0 2px 0 #1b4332;
+}
+
+.set-btn:hover {
+  background: #b7e4c7;
+  transform: translateY(-1px);
+}
+
+.set-btn.active {
+  background: #2d6a4f;
+  color: #ffffff;
+  border-color: #1b4332;
+  box-shadow: 0 2px 0 #081c15;
+}
+
+.set-btn.completed {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+  box-shadow: 0 2px 0 #b45309;
+}
+
+.set-btn.completed.active {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #78350f;
+}
+
+.set-btn-random {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0c4a6e;
+  box-shadow: 0 2px 0 #0369a1;
+}
+
+.set-btn-random:hover {
+  background: #bae6fd;
+}
+
+.set-btn-random.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #075985;
+}
+
+/* === KOMPAKTNÍ OKNO STANOVIŠTĚ A DOPLNĚNÍ === */
+.trainer-screen-wrap {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  padding-top: 58px;
+  overflow-y: auto;
+}
+
+.station-container-trainer {
+  position: relative;
+  z-index: 5;
+  max-width: 860px;
+  margin: 14px auto 24px;
+  padding: 8px 16px;
+}
+
+.chest-circle img {
+  object-fit: cover;
+}
+
+#screen-station {
+  position: relative;
+  z-index: 10;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+  padding-top: 64px !important;
+  display: block !important;
+}
+
+.station-container-trainer {
+  position: relative;
+  z-index: 20 !important;
+  max-width: 860px;
+  margin: 0 auto 40px auto !important;
+  padding: 12px 16px !important;
+}
+
+#station-body {
+  position: relative;
+  z-index: 25 !important;
+  display: block !important;
+  min-height: 220px;
+}
+
+#station-bg {
+  z-index: 0 !important;
+  pointer-events: none;
 }
