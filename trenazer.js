@@ -876,10 +876,10 @@ const BANK = {
       hint: "„smích“ (od smát se) má měkké Í.",
     },
     {
-      tokens: ["Stalo", "se", "to", "jen", "náhodným", "omylem."],
-      errIdx: 4,
-      fix: "náhodným",
-      hint: "„omylem“ má správně tvrdé Y – pozor na chyták! (Tato věta je bez chyby, klikni na „náhodným“).",
+      tokens: ["Stalo", "se", "to", "jen", "náhodným", "omilem."],
+      errIdx: 5,
+      fix: "omylem",
+      hint: "„omylem“ je příbuzné k vyjmenovanému slovo",
     },
     {
       tokens: [
@@ -1338,6 +1338,22 @@ function openStation(id, setIdx = 0) {
 }
 
 function completeTrainerRound(id) {
+  if (id === "mix") {
+    playSuccess();
+    const box = document.getElementById("station-feedback");
+    if (box) {
+      box.innerHTML = `
+      <div>🏆 Skvělá práce! Dokončil jsi celý Velký mix po M!</div>
+      <div style="margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+        <button class="btn-wood" onclick="showMap()">🗺️ Zpět na mapu mýtiny</button>
+        <button class="btn-primary" onclick="openMixMode()">🎲 Další Velký mix</button>
+      </div>
+    `;
+      box.className = "feedback-box ok";
+      box.classList.remove("hidden");
+    }
+    return;
+  }
   state.starsByStation[id] = (state.starsByStation[id] || 0) + 1;
   if (
     state.currentSetIdx < TOTAL_FIXED_SETS &&
@@ -1445,8 +1461,8 @@ function renderSvgScale(angle, isBalanced, rightWord) {
 /* === VYKRESLENÍ AKTUÁLNÍ ÚLOHY === */
 function renderCurrentTask() {
   state.answered = false;
-  const st = state.currentStation;
   const task = state.tasks[state.idx];
+  const st = task._mixStation || state.currentStation;
   const body = document.getElementById("station-body");
   document.getElementById("station-feedback").classList.add("hidden");
   state.currentHint = task.hint || task.explain || "";
@@ -1813,4 +1829,39 @@ function closeLeaveModal() {
 function goToHubNow() {
   const btn = document.getElementById("hub-floating-btn");
   window.location.href = btn ? btn.href : "index.html";
+}
+
+/* === REŽIM VELKÝ MIX (všech 5 stanovišť dohromady) === */
+function openMixMode() {
+  const all = [];
+  for (let st = 1; st <= 5; st++) {
+    const list = BANK[st] || [];
+    list.forEach((item) => all.push({ ...item, _mixStation: st }));
+  }
+
+  state.currentStation = "mix";
+  state.currentSetIdx = RANDOM_SET_IDX;
+  state.tasks = shuffle(all).slice(0, 10);
+  state.idx = 0;
+  state.answered = false;
+
+  const backBtn = document.getElementById("btn-back-map");
+  if (backBtn) backBtn.classList.remove("invisible-slot");
+  const bubble = document.getElementById("guide-bubble");
+  if (bubble) bubble.classList.add("hidden");
+
+  document.getElementById("screen-map").classList.add("hidden");
+  document.getElementById("screen-station").classList.remove("hidden");
+  document.getElementById("station-feedback").classList.add("hidden");
+
+  document.getElementById("station-title").textContent = "🎲 Velký mix po M";
+  document.getElementById("station-desc").textContent =
+    "Náhodný výběr 10 úkolů ze všech 5 stanovišť na mýtině!";
+  document.getElementById("station-bg").style.backgroundImage =
+    "url('images/mapa-mytiny.jpg')";
+
+  const setSel = document.getElementById("set-selector");
+  if (setSel) setSel.innerHTML = "";
+
+  renderCurrentTask();
 }

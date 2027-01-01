@@ -514,8 +514,8 @@ h3 {
   backdrop-filter: blur(4px);
   border: 2px solid #52b788;
   border-radius: 18px;
-  padding: 10px 20px;
-  margin-bottom: 18px;
+  padding: 5px 10px;
+  margin-bottom: 10px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
@@ -568,11 +568,11 @@ h3 {
   background: rgba(255, 255, 255, 0.92);
   border: 2px dashed #2d6a4f;
   border-radius: 16px;
-  padding: 16px;
+  padding: 12px 14px;
   text-align: center;
   font-size: 1.35rem;
   font-weight: 800;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .gates-row {
@@ -932,7 +932,7 @@ h3 {
   background: rgba(250, 253, 248, 0.96);
   border: 3px solid #2d6a4f;
   border-radius: 18px;
-  padding: 12px 18px;
+  padding: 10px 14px;
   margin-bottom: 8px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
@@ -1322,7 +1322,8 @@ body {
   overflow: hidden !important;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start; /* PŘEDCHOZÍ space-between dělalo velkou díru! */
+  gap: 12px; /* Rovnoměrná menší mezera mezi hlavičkou a úkolem */
   padding: 10px 20px !important;
   box-sizing: border-box;
 }
@@ -1369,8 +1370,8 @@ body {
   gap: 8px;
   justify-content: center;
   flex-wrap: wrap;
-  margin-top: 8px;
-  margin-bottom: 6px;
+  margin-top: 2px;
+  margin-bottom: 4px;
 }
 
 .set-btn {
@@ -1446,7 +1447,7 @@ body {
   z-index: 5;
   max-width: 860px;
   margin: 14px auto 24px;
-  padding: 8px 16px;
+  padding: 6px 14px 20px;
 }
 
 .chest-circle img {
@@ -1481,10 +1482,46 @@ body {
   position: relative;
   z-index: 25 !important;
   display: block !important;
-  min-height: 220px;
+  min-height: 0 !important;
 }
 
 #station-bg {
   z-index: 0 !important;
   pointer-events: none;
+}
+
+/* === HORNÍ PLOVOUCÍ PANEL PRO VELKÝ MIX NA MAPĚ === */
+.trainer-map-hud {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  background: rgba(24, 52, 36, 0.94);
+  backdrop-filter: blur(6px);
+  border: 2.5px solid #95d5b2;
+  border-radius: 999px;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  max-width: 95vw;
+  color: #f0fdf4;
+}
+
+.trainer-map-hud .btn-small {
+  padding: 6px 14px;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .trainer-map-hud {
+    top: 58px;
+    border-radius: 16px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
 }
